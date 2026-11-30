@@ -81,7 +81,7 @@ export const DEATH_DROPS = {
     melee: { min: 24, max: 44 }, // knife ... sword
     throwable: 14,
     gear: 22,
-    glow: 46, glowAlpha: [0.35, 0.6], pulseMs: 700, tagSize: '10px',
+    glow: 46, glowAlpha: [0.35, 0.6], pulseMs: 700, tagSize: '13px',
     nameNearPx: 70,              // its name shows when you're this close
   },
   look: {

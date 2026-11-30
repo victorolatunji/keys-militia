@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { ENTER_PICKS } from './PickupSystem.js';
+import { calloutTitle } from '../ui/Callout.js';
 import { buttonRow } from '../ui/Button.js';
 import Bot from '../entities/Bot.js';
 import Dummy from '../entities/Dummy.js';
@@ -130,9 +132,11 @@ export default class TrainingSystem {
     if (lesson.gate) this.openGate(this.gateIndex(lesson));
   }
 
-  // Enter: skip this lesson (the gate opens too).
+  // Enter: skip this lesson (the gate opens too). Not while Enter is picking
+  // something up (a loose gun, Jet Boost or Riot Shield in reach).
   skip() {
     if (this.over || this.done) return;
+    if (ENTER_PICKS.includes(this.scene.pickups?.target?.item?.type)) return;
     this.complete();
   }
 
@@ -255,7 +259,7 @@ export default class TrainingSystem {
       bot.goalX = bot.x;
       bot.movedAt = scene.time.now;
       bot.tag = scene.add
-        .text(0, 0, c.title.toUpperCase(), { fontFamily: 'monospace', fontSize: '11px', color: '#ffd166', backgroundColor: '#000000aa', padding: { x: 4, y: 1 } })
+        .text(0, 0, c.title.toUpperCase(), { fontFamily: 'monospace', fontSize: '14px', fontStyle: 'bold', color: '#ffd166', backgroundColor: '#000000aa', padding: { x: 5, y: 1 } })
         .setOrigin(0.5)
         .setDepth(44);
       bot.bubble = new SpeechBubble(scene, bot, { name: c.title.toUpperCase(), color: COACH_COLORS[who], lettersPerSec: TRAINING.lettersPerSec });
@@ -327,7 +331,7 @@ export default class TrainingSystem {
       }
       g.fillStyle(0x1b1b1f, 0.9).fillRoundedRect(cx - 34, bottom - 120, 68, 34, 6);    // sign
       const label = scene.add
-        .text(cx, bottom - 103, `STATION ${i + 2}\nLOCKED`, { fontFamily: 'monospace', fontSize: '10px', color: '#ffd166', align: 'center' })
+        .text(cx, bottom - 103, `STATION ${i + 2}\nLOCKED`, { fontFamily: 'monospace', fontSize: '13px', color: '#ffd166', align: 'center' })
         .setOrigin(0.5)
         .setDepth(-3);
       return { rect: r, g, label, open: false };
@@ -362,7 +366,7 @@ export default class TrainingSystem {
     const scene = this.scene;
     const style = { fontFamily: 'monospace', color: '#ffffff', backgroundColor: '#000000aa', padding: { x: 12, y: 4 } };
     this.title = scene.add.text(640, 14, '', { ...style, fontSize: '20px', color: '#ffd166' }).setOrigin(0.5, 0).setScrollFactor(0).setDepth(HUD_DEPTH);
-    this.help = scene.add.text(640, 48, 'Enter: skip lesson    Esc: leave training', { ...style, fontSize: '13px', color: '#c9d1e0' }).setOrigin(0.5, 0).setScrollFactor(0).setDepth(HUD_DEPTH);
+    this.help = scene.add.text(640, 48, 'Enter: skip lesson    Esc: leave training', { ...style, fontSize: '16px', color: '#c9d1e0' }).setOrigin(0.5, 0).setScrollFactor(0).setDepth(HUD_DEPTH);
     this.hint = scene.add.text(640, 680, '', { ...style, fontSize: '17px', padding: { x: 16, y: 8 } }).setOrigin(0.5).setScrollFactor(0).setDepth(HUD_DEPTH);
   }
 
@@ -373,7 +377,7 @@ export default class TrainingSystem {
     this.over = true;
     for (const c of Object.values(this.coaches)) c.bubble.hide();
     scene.sfx?.voice('train-graduate'); // Sgt. Itunu: "Well done, Rookie!"
-    scene.endSequence('WELL DONE, ROOKIE', '#06d6a0', () => this.showGraduation());
+    scene.endSequence('WELL DONE, ROOKIE', 'win', () => this.showGraduation());
   }
 
   showGraduation() {
@@ -388,7 +392,7 @@ export default class TrainingSystem {
     const depth = HUD_DEPTH + 5;
     const add = (o) => o.setScrollFactor(0).setDepth(depth + 1);
     add(scene.add.rectangle(640, 360, 760, 420, 0x05070d, 0.95).setStrokeStyle(2, 0x2a3345)).setDepth(depth);
-    add(scene.add.text(640, 190, 'TRAINING COMPLETE', { fontFamily: 'monospace', fontSize: '42px', color: '#06d6a0', fontStyle: 'bold' }).setOrigin(0.5));
+    add(calloutTitle(scene, 640, 190, 'TRAINING COMPLETE', 'win', 42).setOrigin(0.5));
     const lines = [
       `Time ${clock(timeMs)}`,
       '',

@@ -1,3 +1,4 @@
+import { canopy } from '../ui/Foliage.js';
 import Phaser from 'phaser';
 import { HIDING, WATER, LAVA, GEYSER, VENT, FALLS, FREEZE, DECOR, ICE, THIN_ICE, QUICKSAND, CACTUS, SANDSTORM, IGLOO, DUST_DEVIL, BOULDER, HANDS, BELL, ROCKFALL, BAMBOO, TOXIC, RADIATION, ACID_RAIN, BARREL, METEOR, WIND, UPDRAFT, COFFIN } from '../data/hazards.js';
 import Trigger from '../entities/Trigger.js';
@@ -1553,7 +1554,7 @@ export default class HazardSystem {
 
   note(c, text) {
     const t = this.scene.add
-      .text(c.x, c.y - 50, text, { fontFamily: 'monospace', fontSize: '13px', fontStyle: 'bold', color: HIDING.labelColor, stroke: '#000000', strokeThickness: 3 })
+      .text(c.x, c.y - 50, text, { fontFamily: 'monospace', fontSize: '15px', fontStyle: 'bold', color: HIDING.labelColor, stroke: '#000000', strokeThickness: 3 })
       .setOrigin(0.5)
       .setDepth(60);
     this.scene.tweens.add({ targets: t, y: t.y - 18, alpha: 0, duration: 800, onComplete: () => t.destroy() });
@@ -1782,6 +1783,24 @@ export default class HazardSystem {
   makeBush(o) {
     const bush = { x: o.x, y: o.y, w: o.width, h: o.height, right: o.x + o.width, bottom: o.y + o.height };
     const g = this.scene.add.graphics().setDepth(DEPTH_BUSH);
+    if (this.scene.map?.sky?.detailed !== false) {
+      // Painted, like the trees (same size: it's still the hiding spot).
+      // (drawn once into a picture: hundreds of shapes would redraw every frame)
+      const pad = 24;
+      const t = this.scene.make.graphics({}, false).translateCanvas(-(o.x - pad), -(o.y - pad));
+      canopy(t, o.x + o.width / 2, o.y + o.height * 0.55, o.width / 2 - 8, o.height / 2 - 6, 14, undefined, o.x + o.y);
+      for (let i = 0; i < Math.max(3, Math.round(o.width / 30)); i++) {
+        t.fillStyle(0xe63946, 1).fillCircle(o.x + 10 + ((i * 37) % (o.width - 20)), o.y + o.height * 0.35 + ((i * 17) % (o.height * 0.4)), 2.2);
+        t.fillStyle(0xffb3c1, 0.9).fillCircle(o.x + 9.4 + ((i * 37) % (o.width - 20)), o.y + o.height * 0.35 - 0.7 + ((i * 17) % (o.height * 0.4)), 0.8);
+      }
+      const key = `bush-${this.scene.map.key}-${BUSH_N.n++}`;
+      t.generateTexture(key, o.width + pad * 2, o.height + pad * 2);
+      t.destroy();
+      g.destroy();
+      this.scene.events.once('shutdown', () => this.scene.textures.exists(key) && this.scene.textures.remove(key));
+      bush.gfx = this.scene.add.image(o.x - pad, o.y - pad, key).setOrigin(0, 0).setDepth(DEPTH_BUSH);
+      return bush;
+    }
     const greens = [0x2d6a4f, 0x40916c, 0x52b788, 0x1b4332];
     const blobs = Math.max(4, Math.round(o.width / 14));
     for (let pass = 0; pass < 2; pass++) {
@@ -1858,3 +1877,5 @@ function touches(p, b) {
   const cx = b.center.x;
   return cx > p.x && cx < p.right && b.bottom > p.y + 4 && b.top < p.bottom;
 }
+
+const BUSH_N = { n: 0 }; // unique names for baked bush pictures

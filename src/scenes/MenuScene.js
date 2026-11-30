@@ -20,14 +20,16 @@ const DIM = '#4d5967';
 
 const KEY_LINES = [
   ['Left / Right', 'run'],
-  ['Up', 'jetpack (hold)'],
+  ['Up', 'jetpack (hold) · let go to glide down'],
   ['Down', 'crouch on the ground, dive in the air'],
   ['Letters', 'type the word over an enemy to shoot it'],
   ['Backspace', 'fix a typo'],
   ['Shift', 'switch gun'],
   ['Space / hold mouse', 'aim and throw'],
   ['Tab / mouse wheel', 'switch throwable'],
-  ['1 - 6', 'take from a crate or an item'],
+  ['1 - 6', 'take a gun from a crate'],
+  ['Enter', 'take a loose gun, Jet Boost or Riot Shield'],
+  ['3', 'take a throwable · walk over health and armor'],
   ['Esc', 'pause (resume, settings, restart, lobby, quit)'],
 ];
 
@@ -141,7 +143,7 @@ export default class MenuScene extends Phaser.Scene {
     } else if (page === 'controls') {
       this.heading('CONTROLS');
       KEY_LINES.forEach(([k, what], i) => {
-        const y = 250 + i * 30;
+        const y = 252 + i * 26; // (12 lines: below the heading, above the buttons at 580)
         this.layer.add(this.add.text(W / 2 - 20, y, k, { fontFamily: FONT, fontSize: '19px', color: GOLD }).setOrigin(1, 0.5));
         this.layer.add(this.add.text(W / 2 + 20, y, what, { fontFamily: FONT, fontSize: '19px', color: '#dcd1bf' }).setOrigin(0, 0.5));
       });
@@ -163,8 +165,8 @@ export default class MenuScene extends Phaser.Scene {
       this.layer.add(this.add.rectangle(W / 2, 430, 980, 380, 0x0d1114, 0.85).setStrokeStyle(1, 0x30353b));
       let y = 252;
       for (const [what, who] of CREDITS) {
-        this.layer.add(this.add.text(W / 2 - 300, y, what, { fontFamily: FONT, fontSize: '14px', fontStyle: 'bold', color: GOLD }).setOrigin(1, 0));
-        const t = this.add.text(W / 2 - 280, y, who, { fontFamily: FONT, fontSize: '14px', color: '#dcd1bf', wordWrap: { width: 740 } }).setOrigin(0, 0);
+        this.layer.add(this.add.text(W / 2 - 300, y, what, { fontFamily: FONT, fontSize: '16px', fontStyle: 'bold', color: GOLD }).setOrigin(1, 0));
+        const t = this.add.text(W / 2 - 280, y, who, { fontFamily: FONT, fontSize: '16px', color: '#dcd1bf', wordWrap: { width: 740 } }).setOrigin(0, 0);
         this.layer.add(t);
         y += t.height + 12;
       }
@@ -205,7 +207,7 @@ export default class MenuScene extends Phaser.Scene {
       const t = this.add.text(x, y, it.label, { fontFamily: FONT, fontSize: `${size}px`, fontStyle: 'bold', color: it.action ? '#ffffff' : DIM, stroke: '#000000', strokeThickness: 5 }).setOrigin(0.5);
       it.text = t;
       this.layer.add(t);
-      if (it.off) this.layer.add(this.add.text(x + t.width / 2 + 14, y, it.off, { fontFamily: FONT, fontSize: '13px', color: '#0d1114', backgroundColor: '#8a837b', padding: { x: 6, y: 2 } }).setOrigin(0, 0.5));
+      if (it.off) this.layer.add(this.add.text(x + t.width / 2 + 14, y, it.off, { fontFamily: FONT, fontSize: '14px', color: '#0d1114', backgroundColor: '#8a837b', padding: { x: 6, y: 2 } }).setOrigin(0, 0.5));
       if (it.line) {
         it.sub = this.add.text(x, y + size * 0.88, it.line, { fontFamily: FONT, fontSize: '16px', fontStyle: 'bold', color: '#e3d6bf', stroke: '#0d1114', strokeThickness: 4 }).setOrigin(0.5);
         this.layer.add(it.sub);

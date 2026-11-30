@@ -60,7 +60,7 @@ export const PLAY_MODES = [
 // What each mode's intro pop-up says before the match: its goal, then
 // the keys that matter most there.
 export const MODE_INTRO = {
-  free: { goal: 'No goal, no clock. Try the weapons, the maps and the jetpack.', keys: ['Arrows: move · Up: jetpack · Down: crouch', 'Type the word over an enemy to shoot it', 'Shift: switch gun · Space: throw · 1/2/3: pick up'] },
+  free: { goal: 'No goal, no clock. Try the weapons, the maps and the jetpack.', keys: ['Arrows: move · Up: jetpack · Down: crouch', 'Type the word over an enemy to shoot it', 'Shift: switch gun · Space: throw · Enter / 3: pick up'] },
   military: { goal: 'First to 25 kills wins. You have 10 minutes. Black Static fly jetpacks and use cover.', keys: ['Type the word over an enemy to shoot it', 'Up: jetpack · Down: crouch behind cover', 'Crates drop from the sky: walk up and press 1-6'] },
   zombies: { goal: 'Survive the waves. One life. The undead come faster every wave.', keys: ['Type fast: they charge, strike and fall back', 'Up: jetpack over a pack · Space: throw a grenade', 'Health packs drop between waves'] },
   enemies: { goal: 'Every family, wave after wave. Three respawns, then it\'s over.', keys: ['Type the word over an enemy to shoot it', 'Shift: switch gun to suit the enemy', 'Space: throw · Tab: switch throwable'] },

@@ -22,6 +22,8 @@ export function tuneStats(stats, gravity) {
     maxFallSpeed: stats.maxFallSpeed * s,
     descendBoost: stats.descendBoost * s,
     typingFallSpeed: stats.typingFallSpeed * s,
+    glideFallSpeed: stats.glideFallSpeed * s,
+    glideHangSpeed: stats.glideHangSpeed * s,
     fuelDrain: stats.fuelDrain * (0.5 + 0.5 * s), // the jetpack goes further
   };
 }

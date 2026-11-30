@@ -51,14 +51,14 @@ export default class IntroScene extends Phaser.Scene {
       const training = Boolean(game?.training);
       this.parts.push(this.add.rectangle(W / 2, H / 2, 560, 300, 0x0d1114, 0.96).setStrokeStyle(2, 0xd2a35f));
       this.parts.push(this.add.text(W / 2, H / 2 - 110, 'PAUSED', { fontFamily: FONT, fontSize: '32px', fontStyle: 'bold', color: GOLD }).setOrigin(0.5));
-      this.parts.push(this.add.text(W / 2, H / 2 - 74, `${this.mode.name}${game?.map ? `  ·  ${game.map.name}` : ''}`, { fontFamily: FONT, fontSize: '15px', color: '#a49d95' }).setOrigin(0.5));
+      this.parts.push(this.add.text(W / 2, H / 2 - 74, `${this.mode.name}${game?.map ? `  ·  ${game.map.name}` : ''}`, { fontFamily: FONT, fontSize: '17px', color: '#a49d95' }).setOrigin(0.5));
       this.parts.push(makeButton(this, W / 2, H / 2 - 22, 'RESUME', () => this.resume(), { key: 'ESC', keyLabel: 'Esc', size: 20, color: GOLD, width: 300, sound: 'ui-pause' }));
       this.parts.push(...buttonRow(this, W / 2, H / 2 + 38, [
         ['SETTINGS', () => this.openSettings(), 'S'],
         ['RESTART', () => this.restart(), 'R'],
       ], { size: 16 }));
       this.parts.push(...buttonRow(this, W / 2, H / 2 + 92, [
-        ...(training ? [] : [['LOBBY', () => this.toLobby(), 'L']]),
+        ...(training || game?.mode?.firstFight ? [] : [['LOBBY', () => this.toLobby(), 'L']]), // (Training and the First fight have no lobby)
         ['QUIT TO MENU', () => this.toMenu(), 'M'],
       ], { size: 16 }));
       return;
@@ -94,14 +94,14 @@ export default class IntroScene extends Phaser.Scene {
       const img = add(this.add.image(W / 2, H / 2 - 150, banner));
       img.setScale(Math.min(744 / img.width, 96 / img.height));
       add(this.add.text(W / 2 - 350, H / 2 - 164, this.mode.name.toUpperCase(), { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: GOLD, stroke: '#0d1114', strokeThickness: 5 }).setOrigin(0, 0.5));
-      add(this.add.text(W / 2 - 350, H / 2 - 130, this.map?.name ?? '', { fontFamily: FONT, fontSize: '15px', color: '#dcd1bf', stroke: '#0d1114', strokeThickness: 4 }).setOrigin(0, 0.5));
+      add(this.add.text(W / 2 - 350, H / 2 - 130, this.map?.name ?? '', { fontFamily: FONT, fontSize: '17px', color: '#dcd1bf', stroke: '#0d1114', strokeThickness: 4 }).setOrigin(0, 0.5));
     } else {
       add(this.add.text(W / 2, H / 2 - 160, this.mode.name.toUpperCase(), { fontFamily: FONT, fontSize: '36px', fontStyle: 'bold', color: GOLD }).setOrigin(0.5));
       add(this.add.text(W / 2, H / 2 - 118, this.map?.name ?? '', { fontFamily: FONT, fontSize: '16px', color: '#a49d95' }).setOrigin(0.5));
     }
     add(this.add.text(W / 2, H / 2 - 72, text.goal, { fontFamily: FONT, fontSize: '19px', color: '#ffffff', align: 'center', wordWrap: { width: 680 } }).setOrigin(0.5));
     text.keys.forEach((line, i) => add(this.add.text(W / 2, H / 2 - 4 + i * 32, line, { fontFamily: FONT, fontSize: '17px', color: '#a49d95' }).setOrigin(0.5)));
-    this.hideBox = add(this.add.text(W / 2, H / 2 + 120, '', { fontFamily: FONT, fontSize: '15px', color: '#a49d95' }).setOrigin(0.5).setInteractive({ useHandCursor: true }));
+    this.hideBox = add(this.add.text(W / 2, H / 2 + 120, '', { fontFamily: FONT, fontSize: '17px', color: '#a49d95' }).setOrigin(0.5).setInteractive({ useHandCursor: true }));
     this.hideBox.on('pointerdown', () => this.toggleHide());
     this.drawHide();
     add(makeButton(this, W / 2, H / 2 + 164, 'START', () => this.start(), { key: 'ENTER', keyLabel: 'Enter', size: 22, color: '#d2a35f' }));
@@ -142,7 +142,7 @@ export default class IntroScene extends Phaser.Scene {
     const ring = this.add.graphics();
     const C = INTRO.ring;
     const num = this.add.text(cx, cy, '', { fontFamily: FONT, fontSize: `${C.numberSize}px`, fontStyle: 'bold', color: C.numberColor, stroke: '#000000', strokeThickness: 5 }).setOrigin(0.5);
-    const label = this.add.text(cx, cy + r + 24, 'GET READY', { fontFamily: FONT, fontSize: '14px', fontStyle: 'bold', color: C.labelColor, stroke: '#000000', strokeThickness: 4 }).setOrigin(0.5);
+    const label = this.add.text(cx, cy + r + 24, 'GET READY', { fontFamily: FONT, fontSize: '18px', fontStyle: 'bold', color: C.labelColor, stroke: '#000000', strokeThickness: 4 }).setOrigin(0.5);
     const total = INTRO.countdownFrom * INTRO.stepMs;
     // Counted frame by frame (real time between frames, at most 250 ms
     // each), not from the clock: the clock jumps ahead after you've been

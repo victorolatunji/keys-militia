@@ -1,7 +1,7 @@
 # Keys Militia
 *A VAO game. Living plan book: update it whenever the plan changes.*
 
-**Version:** 0.34.6
+**Version:** 0.38.0
 **Owner:** Victor Olatunji / VAO
 **Budget:** $0, free tools and free assets only
 **Status:** Phase 9 (Menus) done: settings, pause box, sound pass with voices, about and credits pages. Music in (title, menu, lobby, comic, settings); a battle track still to add.
@@ -28,20 +28,20 @@ A 2D arena shooter **influenced by Mini Militia**, but its own game: **typing is
 |---|---|
 | Run / face | Left, Right |
 | Jetpack | Up (combine for diagonals: Up+Right, Down+Left, etc.) |
-| Drop / descend | Down |
+| Glide / dive | Let go of Up in the air: you hang a moment, then glide down slowly (fuel or not). Down dives at full speed |
 | Shoot | Type the word on an enemy (locks on by first letter) |
 | Switch gun | Shift (gun 1 → gun 2 → melee → gun 1, empty slots skipped) |
 | Throw | Hold the left mouse button and point at the spot, release to throw. Or hold Space, aim with Up/Down, release (hold longer = farther) |
 | Switch throwable | Tab or mouse wheel (throwable 1 ↔ throwable 2) |
 | Pick from a crate | 1–6 (one gun per key, take any 2) |
-| Pick a loose item | Walk over Health Packs (when hurt), Jet Boosts, Armor Vests and more of a throwable you carry: picked up automatically. Others: 1 / 2 (gun into that slot, or refill a gun you hold), 3 (new throwable, Riot Shield) |
+| Pick a loose item | Walk over Health Packs (when hurt), Armor Vests (unless yours is full) and more of a throwable you carry: picked up automatically. Others: **Enter** for a loose gun, Jet Boost or Riot Shield (a gun goes into an empty slot, else replaces the gun in your hand; a gun you hold refills), **3** for a throwable |
 | Gore level | F2 (Off / Cartoon / Full, remembered in your browser) |
 | Sound on/off | F4, the SOUND switch on the main menu, or Settings (remembered in your browser) |
-| Pause | Esc or the II button by your HP bar: Resume, Settings, Restart, Lobby, Quit to menu (switching browser tabs pauses too) |
+| Pause | Esc or the II button by your HP bar: Resume, Settings, Restart, Lobby, Quit to menu (switching browser tabs pauses too, and so does leaving fullscreen: in fullscreen the browser takes Esc, so one press leaves fullscreen and pauses) |
 | Next map (testing only, `?dev=1`) | F6 (Forest → Hell → Glacier → Desert → Catacombs → Graveyard → Monastery → Wastelands → Sky Islands → Space → Test, remembered in your browser), or open the game with `?map=` and the map's name |
 | Partner (testing, until the menus) | `` ` `` (the key left of 1): Solo → each character as your AI partner → Solo (remembered), or `?partner=commando` / `?partner=none` |
 | Next mode (testing only, `?dev=1`) | F8 (Free play → Training → You vs Military → Zombies → You vs Enemies, remembered), or `?mode=enemies`; at the end of a match, R plays again. Each mode only plays on the maps that fit it (F6 cycles those). Players pick modes from the menu (0.29) |
-| Training | Enter: skip the current lesson · Esc: leave Training (to Free play) · after graduating, R trains again |
+| Training | Enter: skip the current lesson (not while a loose gun, Jet Boost or Riot Shield is in reach: then Enter picks it up) · Esc: leave Training (to Free play) · after graduating, R trains again |
 | Alt movement (setting) | Hold right-click to fly toward the cursor |
 
 **Move or type rule:**
@@ -53,6 +53,7 @@ A 2D arena shooter **influenced by Mini Militia**, but its own game: **typing is
 ---
 
 ## 4. Combat
+- **Enemy markers (0.38, `src/systems/MarkerSystem.js`, `src/data/markers.js`):** thin hollow triangles on the screen's edge point at enemies you can't see, so a big map never feels empty. Few on purpose: one per direction (8), at most 3, nearest first, with a count (×2) when more come from the same way. **Red** = an enemy within 1.5 screens coming toward you (pulses faster as it nears; stays marked 1.2 s so it doesn't flicker), and it fades out the moment the enemy comes on screen. **Amber** = no enemy on screen for 4 s: the nearest one, however far. Faint when far, solid when close. Never for hidden enemies (bushes, water), while you're dead, after the match is decided, or in Training. They sit clear of the HUD (bars, timer, gun list, bottom panel). Drawn in the game's own 1280×720 space, so windowed, fullscreen and the CrazyGames frame all match. Settings: ENEMY MARKERS on/off (on by default; kept by reset progress).
 - **Line of sight:** words only appear on enemies you can actually hit **and that are on screen**. Behind a wall or off screen, no word. Checked with a tile raycast from your eyes to the target.
 - **Leaving sight** hides the word and breaks your lock. Coming back into sight gives a different word.
 - **One word = one shot.** A new word spawns after each hit until the enemy dies.
@@ -129,7 +130,7 @@ A 2D arena shooter **influenced by Mini Militia**, but its own game: **typing is
 **Pickup panel:**
 - Get **near** a landed crate or loose item (no need to touch it): it gets a yellow outline and a panel at the bottom shows its picture, name and keys. Crates come first when both are near.
 - The game **does not pause**, so you can get killed while choosing.
-- **Guns:** 1 / 2 put it in that slot (your old gun drops with its ammo) and **switch to it right away**; a gun you already hold refills instead. Swapping the gun in your hand counts as a weapon switch (lock breaks, words re-roll).
+- **Guns:** Enter puts it in an empty gun slot, else in place of the gun in your hand (gun 1 if you hold your melee weapon); your old gun drops with its ammo and you **switch to it right away**; a gun you already hold refills instead. Swapping the gun in your hand counts as a weapon switch (lock breaks, words re-roll).
 - **Throwables (3):** whatever you pick up comes to your hand, ready to throw. Same kind as a slot tops it up to `maxCarry`; a new kind goes into a free slot; with both slots full it replaces the one in your hand (the old one is left on the ground).
 - **Auto pickup:** walk over a Health Pack (when hurt), a Jet Boost, an Armor Vest (unless yours is full) or more of a throwable you already carry (until that slot is full) and it's yours, no key.
 - **Items (3):** Riot Shield is equipped (and Health Pack / Armor Vest from the panel if you prefer).
@@ -194,10 +195,11 @@ Stats live in `src/data/weapons.js` (guns, specials, throwables), `src/data/item
 - **Slow fall while typing mid-air:** you drift down slowly, not fast. Upward momentum carries briefly, then you drift. Typing long words in the air is a risk, especially over the void.
 - **Jetpack** for players and most enemies, with a **fuel bar** that refills on the ground only (also while typing on the ground).
 - **Jetpack feel:** thrust builds speed (acceleration), capped rise speed, release Up and you arc back down. Down in the air falls faster.
+- **Glide (0.35):** anyone with a jetpack (you, your partner, jetpack enemies), with fuel or not: let go of Up in the air and you **hang for a moment at the top** (gravity eased), then **glide down** at a capped speed (210 px/s, faster than the typing drift). **Down dives** at full speed. No glide while shocked or frozen (the jetpack is dead), knocked back or pinned. Walkers, leapers and drones keep their own movement. Jetpack bots dive when their goal (or a refuel stop) is well below. Scaled with each map's gravity like the rest (`glideFallSpeed`, `glideHangSpeed`, `glideHangLift` in `src/data/player.js`).
 - **Escape move:** pressing Up while typing mid-air exits typing and fires the jetpack instantly.
 - **Jet Boost** pickup: 20s of floating. Gravity is off and you sink slowly; arrows glide you in any direction (eased, quick enough to dodge bullets), let go and you drift to a stop and keep sinking. Blue flame, gold fuel bar. An EMP, a Cryo Bomb, a nail pin or a blast still wins. On water you **float on the surface**: you can't go under until the boost runs out.
 - **Status slowdowns:** dazed and frozen slow your running, flying and floating; shocked and frozen stop the jetpack (section 4).
-- **Run out of fuel over the void, and you fall.**
+- **Run out of fuel over the void, and you glide down into it** (slowly, but it still kills).
 - **Knocked back by a blast:** no control for a short stagger (also while typing), then normal rules again.
 - **Tuning** lives in `src/data/player.js` (run speed, air speed, thrust, rise cap, fuel drain and refill, typing fall speed, knockback stagger, respawn delay).
 
@@ -445,7 +447,7 @@ Names (0.33.1): a mix from around the world that fits each character's style; Vi
 - **Buttons:** a sound when the highlight moves (menus, hovering a button), a scroll tick when browsing (lobby characters, maps, comic pages), a click to select, a soft pop for back / Esc, a press for pause and resume.
 - **Music** (0.34.1): one track per screen, cross-faded: the title screen (one of two tracks at random), the main menu, a quieter track for the reading pages (controls, about, credits), the lobby, the comic and Settings; quieter while paused. Matches are silent until a battle track is added (`MUSIC.battle`), and the win / lose stings are ready for files too. The title track loads with the title art, so it starts with the loading screen (the bar now takes at least 6s); browsers that keep sound locked until the first click or key start it then. The lobby's track stops as soon as a match opens.
 
-**Settings** (0.34, `src/scenes/SettingsScene.js`): from the main menu or the pause box. Master, Music, Effects and Voices volumes, sound on/off, gore level, mode intros on/off, fullscreen, and reset progress (press twice; keeps your settings). Remembered in this browser.
+**Settings** (0.34, `src/scenes/SettingsScene.js`): from the main menu or the pause box. Master, Music, Effects and Voices volumes, sound on/off, gore level, enemy markers on/off, mode intros on/off, fullscreen, and reset progress (press twice; keeps your settings). Remembered in this browser.
 
 **Pause box** (0.34): Esc, the II button next to your bars, or leaving the browser tab: RESUME (Esc), SETTINGS (S), RESTART (R: the same match from its countdown), LOBBY (L) and QUIT TO MENU (M). In Training Esc still leaves; the II button pauses.
 
@@ -455,6 +457,8 @@ Names (0.33.1): a mix from around the world that fits each character's style; Vi
 
 ## 10. Game modes
 **Offline** (Phase 8, free to run). Every offline mode is **Solo or Duo (co-op)**: you pick on the mode screen.
+
+**First fight (0.36, new players only):** CrazyGames wants new players in gameplay within one click, so a first visit skips the menu, lobby and intro box. Title → **one Enter or click** → the Forest as **Victor with Kolawole "Elite"** (the Soldier: the veteran who "walks wherever you walk") against 3 easy Black Static soldiers (2 may attack at once). They drop in a screen away from you and close in to about 380 px (never across the map), and don't loot. **First to 8 kills or 2 minutes.** One hint at the start ("Type the word over an enemy to shoot · ← → move · ↑ fly", gone after 2 kills or 20 s). Near you, on time: a **crate** (6 s), a **Jet Boost** (18 s, Enter), **frags** (30 s, 3). **SKIP ▸** (bottom right) leaves for the menu; the pause box has no Lobby; Restart stays a First fight. Ends with NICE WORK, ROOKIE! (or GOOD FIGHT) and "Welcome to Earth Respond · N kills" → the **main menu**, which offers Training next. Not in the menus or F8. Shown once: anyone with `keys-militia.firstFight`, `keys-militia.trained(.offered)` or `keys-militia.lobby` saved goes to the menu. Tuning: `FIRST_FIGHT` and `MODES.first` in `src/data/modes.js`.
 
 **Duo = you + an AI partner (built in 0.23, `src/systems/PartnerSystem.js`, `src/data/partner.js`).** You pick which character it is: 12 of the 15 characters (soldiers, mercenaries, commandos, armoured troopers, zombies, skeletons, infected soldiers, androids, robots, aliens, cyborgs, mutants). Not the Drone, the Scrap Bot (the bomber) or the Zombie K9 (removed in 0.24.1): they attack by charging or pouncing, which doesn't fit a teammate who keeps its distance and shoots. It's there to help, not to carry you:
 - It sticks with you and fights beside you, but it kills only now and then and rarely dies.
@@ -684,6 +688,7 @@ keys-militia/
 | 9 | Menus and guest | Menu, settings, name and character select, local saves | ✅ (your tag is ROOKIE: no name entry) |
 | 9.5 | Art pass | Replace placeholders with final sprites, tiles, backgrounds and effects; mode intro pop-ups with real gameplay screenshots and a Skip button | |
 | 10 | Launch | Published on itch.io, linked from the VAO site | ✅ itch.io (0.34.5); the VAO Labs site comes later |
+| 10.5 | Quality pass | CrazyGames (Basic Launch) rejected 0.34.7 on overall quality. Fix and resubmit: 1. controls (Enter / 3 pickups, glide, one Esc to pause from fullscreen), 2. quick start into gameplay (First fight), 3. readability at 800×450 (camera, words, HUD), 4. one visual style in play and menus, 5. polish and a friend's full playtest, 6. new covers and videos; then update itch.io and resubmit | 🔄 steps 1-5 done (0.38.0) |
 | 11 | Online | Sign-in, lobby, online modes (section 10) | |
 | 12+ | Upgrades | Coins, more weapons, characters and maps | |
 
@@ -715,6 +720,14 @@ keys-militia/
 ## 18. Changelog
 
 Bugs found and how they were fixed are logged in [BUGS.md](BUGS.md) (newest first). Every new bug gets an entry there.
+
+- **0.38.0:** Enemy markers (section 4): edge arrows for enemies off screen, red when one is coming at you, amber after 4 s with nobody in sight; at most 3, one per direction with a count; thin hollow triangles (Victor's call: no dark outline, see-through inside); Settings ENEMY MARKERS on/off. Tab icon: the K sits whole inside the frame. Tested: quiet and approaching arrows, fading when the enemy appears, above/below, max 3 with ×2, clear of the HUD, the setting, while dead, every mode (none in Training), 800×450 / 1280×720 / 1920×1080 identical; First fight 21/21, pickups 23/23.
+- **0.37.1:** Phase 10.5 step 5, polish (Victor's playtest passed). Lobby map pictures retaken from the current game: the whole map, sky and hills filling the frame, no war smoke (`public/assets/menu/maps/`). Results screen: a dark screen behind the panel so the HUD's corners no longer show at its edges; "accuracy -- (no words typed)" instead of "0% (0 of 0 words)". Lobby: the YOU/PARTNER tag sits over the character's hair, not under it. A tab icon (`public/favicon.png`, the logo's K), which also ends the missing-file error in the console. The cave mask canvas reads back fast (`willReadFrequently`), so the console is clean. Tested: every screen at 800×450, First fight 21/21, pickups 23/23.
+- **0.37.0:** Phase 10.5 step 4, painted detail on the maps' props (Victor's call after a Forest trial: no ink outlines, no colour grade, the maps keep their own colours; detail added the way the stone rims improved the ground). Light from the upper left like the characters. Trees, the treehouse tree and bushes: layered canopies (shadow, body, lit clusters, soft leaf highlights) on tapered trunks with bark, roots and branches (`src/ui/Foliage.js`). Rocks (moss on green maps), mushrooms, burnt and dead trees, cacti, palms, snowy pines, Hell's basalt spires, crosses with grave mounds, coffins, bones, craters, sandbags, supply crates, ruined pillars, lampposts and anti-tank hedgehogs all get shading, texture and small details; background hills get soft shading and grain, their pines two tones. Every map (`sky.detailed: false` turns it off). Each painted prop is baked once into a small picture when the map loads (BackdropSystem.beginBake/endBake, baked bushes in HazardSystem), so it costs less to draw than before: Forest 30k → 17k shape commands a frame, Sky Islands 7k → 1k; frame rate equal or better. Tested: every map before/after, restarts and map changes (pictures rebuilt, none left in memory), hiding in bushes, every map in a fight, First fight 21/21, pickups 23/23.
+- **0.36.1:** Phase 10.5 step 3, readability at CrazyGames' smallest frame (800×450, where 1 px of the game is 0.625 px). Text that mattered goes up to 14-17 px: name tags over characters (you, partner, coaches), the weapon panel (names, ammo, a full-width row per throwable, wider panel; its small weapon description and key hints are gone: details live in the Arsenal, keys on the Controls page), HP/FUEL/ARMOR, the pickup panel, item labels on the ground, speech bubbles, Training labels, the lobby (shorter help line on a plate), settings, intros, comic and credits text. The results screen and Training complete titles use the Callout lettering. The camera zoom stays at 1: words only show for enemies on screen, so zooming in would shorten your reach while enemies keep theirs. Tested at 800×450 and 1280×720: every screen checked, pickups 23/23, pause 7/7 (plus the moved pause button by mouse), First fight 21/21, every map error-free.
+- **0.36.0:** Phase 10.5 step 2. **First fight** for new players (section 10): one click from the title into the Forest with Kolawole, enemies that come to you, a crate, a Jet Boost and frags dropped near you, first to 8 kills or 2 minutes, SKIP, then the menu. **Callouts:** the big messages (VICTORY / DEFEAT / DRAW / GAME OVER, NICE WORK ROOKIE, WELL DONE ROOKIE, the mode banner, death notices) now share the menu's look (`src/ui/Callout.js`): the EARTH RESPOND font, wide spacing, a gold / rust / steel gradient, a dark plate with thin rules. Tested: 21 First-fight checks (fresh browsers), enemies on screen 84% of the time (was 0%), 8 kills in 50-97 s with all 3 drops, every mode error-free.
+- **0.35.1:** Jet Boost now needs Enter (no longer picked up by walking over it); Health Packs (when hurt) and Armor Vests are walk-over only (3 no longer takes them, their panels say so). The far-off smoke columns behind the fight are gone on every map (they read as dark smudges); the distant battle flashes and wreck smoke stay.
+- **0.35.0:** Phase 10.5 (quality pass) step 1, controls and movement. **Glide:** let go of Up in the air and anyone with a jetpack hangs a moment, then glides down instead of dropping (fuel or not); Down dives; jetpack bots dive toward goals below; walkers keep their jumps. **Pickups:** Enter takes loose guns, Jet Boost and Riot Shield; 3 takes throwables; Health Packs (when hurt) and Armor Vests are picked up by walking over them; crates stay 1-6. In Training, Enter only skips a lesson when it isn't picking something up. **Pause:** leaving fullscreen pauses the match (one Esc instead of two). Controls page, mode intros and the Fly lesson's key line updated. Test-only build (`npm run build:test`) exposes the game to browser tests. Tested in Chrome: glide on normal and low-gravity maps, every pickup key, pause cases, and every mode on every map vs 0.34.7 (no errors, no stuck bots).
 - **0.34.6:** You only cry out in pain once a hit leaves you under 30% HP (above that you take hits quietly; coughing in gas and gurgling under water stay). Heartbeat stays under 20%. Gameplay video and LinkedIn cut made for the relaunch.
 - **0.34.5 (launch):** Published on itch.io (https://victorolatunji.itch.io/keys-militia). VAO is now VAO Labs everywhere in the game (the tech side of VAO; vaolabs.dev coming). Playing someone other than Victor, you now grunt when hurt in your character's voice (man, woman, undead, creature; machines ping).
 - **0.34.4:** Heartbeat under 20% HP, slow, with a small shake on each beat. Drowning sound when you're out of breath under water or quicksand. You sound like the character you picked (Victor keeps his own voice). Mode picker: the mode lines are brighter and bolder; page titles (PLAY · PICK A MODE, CONTROLS...) are pale-steel labels, so they don't look like buttons. Credits: the image models (Nano Banana 2, 2.5 and Lite, GPT-6.1 Sol Medium).

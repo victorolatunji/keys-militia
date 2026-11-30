@@ -8,12 +8,14 @@ import { AUDIO_STORAGE_KEY } from '../data/audio.js';
 import { makeButton } from '../ui/Button.js';
 import { Music } from '../systems/Music.js';
 import { CRAZYGAMES } from '../data/platform.js';
+import { MARKERS } from '../data/markers.js';
+import { markersOn, setMarkers } from '../systems/MarkerSystem.js';
 
 // SETTINGS (Phase 9): from the main menu, or from the pause box in a match
 // (then drawn over the paused match). Up / Down choose a line, Left / Right
 // (or the mouse on - / +) change it, Enter uses a button, Esc goes back.
 //   Volumes: Master, Music, Effects (and buttons), Voices (speech and cries)
-//   Gore level, mode intros, fullscreen, reset saved progress.
+//   Gore level, enemy markers, mode intros, fullscreen, reset saved progress.
 // Everything is remembered in this browser.
 const FONT = 'monospace';
 const GOLD = '#d2a35f';
@@ -39,7 +41,7 @@ const store = {
 };
 
 // Settings that "reset progress" keeps (everything else under keys-militia is your progress).
-const KEEP = [GORE.storageKey, SOUND_SETTINGS.storageKey, AUDIO_STORAGE_KEY];
+const KEEP = [GORE.storageKey, SOUND_SETTINGS.storageKey, AUDIO_STORAGE_KEY, MARKERS.storageKey];
 
 export default class SettingsScene extends Phaser.Scene {
   constructor() {
@@ -59,7 +61,7 @@ export default class SettingsScene extends Phaser.Scene {
     this.add.rectangle(W / 2, H / 2, W, H, 0x0d1114, this.from === 'menu' ? MENU.backdropDarken + 0.25 : 0.82);
     this.add.rectangle(W / 2, H / 2, 800, 560, 0x0d1114, 0.94).setStrokeStyle(2, 0xd2a35f);
     this.add.text(W / 2, H / 2 - 245, 'SETTINGS', { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: GOLD }).setOrigin(0.5);
-    this.add.text(W / 2, H / 2 + 248, '↑ ↓ choose   ·   ← → change   ·   Enter use   ·   Esc back', { fontFamily: FONT, fontSize: '13px', color: ASH }).setOrigin(0.5);
+    this.add.text(W / 2, H / 2 + 248, '↑ ↓ choose   ·   ← → change   ·   Enter use   ·   Esc back', { fontFamily: FONT, fontSize: '16px', color: ASH }).setOrigin(0.5);
 
     const vol = (key, name) => ({ name, get: () => `${Math.round(AudioSettings.get()[key] * 100)}%`, change: (d) => AudioSettings.set({ [key]: AudioSettings.get()[key] + d * 0.1 }), bar: () => AudioSettings.get()[key] });
     this.rows = [
@@ -69,6 +71,7 @@ export default class SettingsScene extends Phaser.Scene {
       vol('voice', 'VOICES'),
       { name: 'SOUND', get: () => (AudioSettings.get().muted ? 'OFF' : 'ON'), change: () => AudioSettings.toggleMute() },
       { name: 'BLOOD AND GORE', get: () => this.gore().toUpperCase(), change: (d) => this.setGore(d) },
+      { name: 'ENEMY MARKERS', get: () => (markersOn() ? 'ON' : 'OFF'), change: () => this.toggleMarkers() },
       { name: 'MODE INTROS', get: () => (this.introsHidden() ? 'OFF' : 'ON'), change: () => this.toggleIntros() },
       { name: 'FULLSCREEN', get: () => (this.scale.isFullscreen ? 'ON' : 'OFF'), change: () => this.scale.toggleFullscreen(), press: true },
       { name: 'RESET PROGRESS', get: () => (this.confirming ? 'PRESS AGAIN TO ERASE' : ''), change: () => this.reset(), press: true, danger: true },
@@ -76,7 +79,7 @@ export default class SettingsScene extends Phaser.Scene {
     ].filter((r) => !(CRAZYGAMES && r.name === 'FULLSCREEN')); // (CrazyGames has its own fullscreen)
     const top = H / 2 - 190;
     this.rows.forEach((r, i) => {
-      const y = top + i * 42;
+      const y = top + i * 38;
       r.y = y;
       r.label = this.add.text(W / 2 - 360, y, r.name, { fontFamily: FONT, fontSize: '19px', fontStyle: 'bold', color: BONE }).setOrigin(0, 0.5).setInteractive({ useHandCursor: true });
       r.value = this.add.text(W / 2 + 370, y, '', { fontFamily: FONT, fontSize: '18px', fontStyle: 'bold', color: r.danger ? '#e07a5f' : GOLD }).setOrigin(1, 0.5);
@@ -145,6 +148,13 @@ export default class SettingsScene extends Phaser.Scene {
     // A match underneath (paused): it follows straight away.
     const fx = this.scene.get('Game')?.effects;
     if (fx) fx.gore = this.gore();
+  }
+
+  toggleMarkers() {
+    setMarkers(!markersOn());
+    // A match underneath (paused): it follows straight away.
+    const m = this.scene.get('Game')?.markers;
+    if (m) m.enabled = markersOn();
   }
 
   introsHidden() {

@@ -59,7 +59,7 @@ export default class PartnerSystem {
     });
     this.bot = bot;
     this.tag = scene.add
-      .text(0, 0, bot.castName, { fontFamily: 'monospace', fontSize: '12px', color: '#06d6a0', backgroundColor: '#000000aa', padding: { x: 4, y: 1 } })
+      .text(0, 0, bot.castName, { fontFamily: 'monospace', fontSize: '15px', fontStyle: 'bold', color: '#06d6a0', backgroundColor: '#000000aa', padding: { x: 5, y: 1 } })
       .setOrigin(0.5)
       .setDepth(44);
   }

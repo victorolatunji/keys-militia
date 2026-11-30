@@ -229,7 +229,7 @@ export default class TerrainArt {
     const c = document.createElement('canvas');
     c.width = mw;
     c.height = mh;
-    const ctx = c.getContext('2d');
+    const ctx = c.getContext('2d', { willReadFrequently: true }); // read back by anyIn()
     const img = ctx.createImageData(mw, mh);
     for (let i = 0; i < mw * mh; i++) {
       img.data[i * 4] = 255;

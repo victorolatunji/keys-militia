@@ -375,7 +375,7 @@ export default class StatusSystem {
     const text = this.scene.add
       .text(target.x, target.y - 46, type, {
         fontFamily: 'monospace',
-        fontSize: '13px',
+        fontSize: '15px',
         fontStyle: 'bold',
         color: STATUS[type].textColor,
         stroke: '#000000',

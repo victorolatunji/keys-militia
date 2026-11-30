@@ -35,4 +35,8 @@ const config = {
   scene: [BootScene, MenuScene, LobbyScene, GameScene, IntroScene, ComicScene, SettingsScene], // first in the list starts first
 };
 
-export default new Phaser.Game(config);
+const game = new Phaser.Game(config);
+// Test builds only (npm run build:test): the browser tests drive the game
+// through this. Never in the itch.io or CrazyGames builds.
+if (import.meta.env.MODE === 'test') window.__game = game;
+export default game;

@@ -16,9 +16,9 @@ export default class SpeechBubble {
     this.full = '';
     this.shown = 0;
     this.bg = scene.add.graphics().setDepth(DEPTH);
-    this.name = scene.add.text(0, 0, name, { fontFamily: 'monospace', fontSize: '11px', color, fontStyle: 'bold' }).setDepth(DEPTH + 1);
+    this.name = scene.add.text(0, 0, name, { fontFamily: 'monospace', fontSize: '14px', color, fontStyle: 'bold' }).setDepth(DEPTH + 1);
     this.text = scene.add
-      .text(0, 0, '', { fontFamily: 'monospace', fontSize: '14px', color: '#1b1b1f', wordWrap: { width: MAX_W }, lineSpacing: 2 })
+      .text(0, 0, '', { fontFamily: 'monospace', fontSize: '17px', color: '#1b1b1f', wordWrap: { width: MAX_W }, lineSpacing: 2 })
       .setDepth(DEPTH + 1);
     this.hide();
   }

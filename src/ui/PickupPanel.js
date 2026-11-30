@@ -15,7 +15,7 @@ const ROW_GAP = 6;         // between a line's picture and its text
 const LINE_H = 19;
 const SCREEN_X = 640;
 const SCREEN_BOTTOM = 668; // panel's bottom edge, in screen pixels
-const STYLE = { fontFamily: 'monospace', fontSize: '14px', color: '#ffffff' };
+const STYLE = { fontFamily: 'monospace', fontSize: '17px', color: '#ffffff' };
 
 export default class PickupPanel {
   constructor(scene) {

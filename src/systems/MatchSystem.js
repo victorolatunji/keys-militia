@@ -1,9 +1,15 @@
+import { FIRST_FIGHT } from '../data/modes.js';
+import { callout, calloutTitle } from '../ui/Callout.js';
+import { TITLE } from '../data/menu.js';
+
+const TITLE_FONT = TITLE.tagline.font;
 import Phaser from 'phaser';
 import { buttonRow } from '../ui/Button.js';
 import { headIcon } from '../ui/ItemArt.js';
 import { BOTS } from '../data/enemies.js';
 import { pickForMap, GROUND_BOUND } from './EnemySpawner.js';
 import { SCORING, clock } from '../data/scoring.js';
+import { groundBelow } from './Terrain.js';
 
 const HUD_DEPTH = 105;
 
@@ -35,7 +41,8 @@ export default class MatchSystem {
     this.makeHud();
     // (the mode's name and goal: the intro pop-up says them, so the banner only shows without it)
     const lifeLine = !this.waves ? '' : mode.respawns ? `Survive the waves · ${mode.respawns} respawns` : 'Survive the waves · no respawns';
-    if (scene.skipIntro) this.banner(mode.name, this.waves ? lifeLine : `First to ${mode.killTarget} kills · ${Math.round(mode.timeMs / 60000)} minutes`);
+    if (scene.skipIntro) this.banner(mode.name, mode.bannerLine ?? (this.waves ? lifeLine : `First to ${mode.killTarget} kills · ${Math.round(mode.timeMs / 60000)} minutes`));
+    if (mode.firstFight) this.showHint();
   }
 
   // The scene was paused for ms (the intro, Esc): every deadline moves back.
@@ -97,7 +104,48 @@ export default class MatchSystem {
     if (!this.scene.started) return this.drawHud(); // waiting for the countdown
     if (this.waves) this.updateWaves();
     else this.updateTimed();
+    if (this.mode.firstFight) this.updateFirstDrops();
     this.drawHud();
+  }
+
+  // The First fight's drops (FIRST_FIGHT.drops), each near you on time.
+  updateFirstDrops() {
+    const scene = this.scene;
+    const now = scene.time.now;
+    this.firstStart ??= now;
+    this.dropsDone ??= 0;
+    const next = FIRST_FIGHT.drops[this.dropsDone];
+    if (!next || now - this.firstStart < next.atMs || !scene.player.alive) return;
+    const spot = this.dropSpotNearYou();
+    if (!spot) return; // nowhere good right now: try again next frame
+    this.dropsDone += 1;
+    if (next.crate) scene.airdrops.dropAt(spot.x, undefined, spot.y);
+    else scene.airdrops.dropSupplyAt(spot.x, spot.y, { ...next.item }, next.lane);
+  }
+
+  // A spot 160-420 px to the side of you where something falling from just
+  // above the screen lands in view: about your level or below you (not on
+  // a ledge high above you, not in water or lava).
+  dropSpotNearYou() {
+    const scene = this.scene;
+    const p = scene.player;
+    const layer = scene.groundLayer;
+    const fromY = p.y - 420; // just above the screen
+    const w = layer.tilemap.widthInPixels;
+    const ahead = p.facing || 1;
+    for (const off of [240, 320, 160, 420]) {
+      for (const dir of [ahead, -ahead]) {
+        const x = p.x + dir * off;
+        if (x < 80 || x > w - 80) continue;
+        const d = groundBelow(layer, x, fromY);
+        if (d === null) continue;
+        const landY = fromY + d;
+        const below = landY - (p.y + p.height / 2);
+        if (below < -140 || below > 420) continue; // at your level or below you (in view), not on a ledge high above
+        return { x, y: Math.max(40, fromY) };
+      }
+    }
+    return null;
   }
 
   updateTimed() {
@@ -172,9 +220,17 @@ export default class MatchSystem {
     this.over = true;
     this.result = result;
     this.drawHud();
+    this.bannerCallout?.destroy(); // (never under the end title)
+    if (this.hint?.active) this.hint.destroy();
+    if (this.mode.firstFight) {
+      // The First fight: no results screen, straight on to the main menu.
+      const title = result === 'win' ? 'NICE WORK, ROOKIE!' : 'GOOD FIGHT, ROOKIE';
+      scene.endSequence(title, result === 'win' ? 'win' : 'draw', () => scene.toMenu(), `Welcome to Earth Respond  ·  ${scene.kills} kills`);
+      return;
+    }
     const title = { win: 'VICTORY', lose: 'DEFEAT', draw: 'DRAW', over: 'GAME OVER' }[result];
-    const color = { win: '#06d6a0', lose: '#ff4d6d', draw: '#ffd166', over: '#ff4d6d' }[result];
-    scene.endSequence(title, color, () => this.showResults(result));
+    const tone = { win: 'win', lose: 'lose', draw: 'draw', over: 'lose' }[result];
+    scene.endSequence(title, tone, () => this.showResults(result));
   }
 
   // The end-of-match screen: result, scoreboard, your typing, awards and
@@ -198,12 +254,14 @@ export default class MatchSystem {
       objects.push(t);
       return t;
     };
+    // A dark screen behind the panel, so the HUD's corners don't peek out at its edges
+    objects.push(scene.add.rectangle(640, 360, 1280, 720, 0x05070d, 0.94).setScrollFactor(0).setDepth(depth - 1));
     objects.push(scene.add.rectangle(640, 360, 1180, 690, 0x05070d, 0.96).setStrokeStyle(2, 0x2a3345).setScrollFactor(0).setDepth(depth));
 
     // Result
     const title = { win: 'VICTORY', lose: 'DEFEAT', draw: 'DRAW', over: 'GAME OVER' }[result];
-    const color = { win: '#06d6a0', lose: '#ff4d6d', draw: '#ffd166', over: '#ff4d6d' }[result];
-    text(640, 26, title, font(46, color, { fontStyle: 'bold' }), 0.5);
+    const tone = { win: 'win', lose: 'lose', draw: 'draw', over: 'lose' }[result];
+    objects.push(calloutTitle(scene, 640, 22, title, tone, 46).setScrollFactor(0).setDepth(depth + 1));
     const score = this.waves ? `Waves survived ${waves}` : `You ${scene.kills}  :  ${this.enemyKills} Military`;
     const team = scene.partner ? `Duo with ${scene.partner.castName ?? scene.partner.config.name}` : 'Solo';
     text(640, 82, `${this.mode.name} · ${scene.map.name} · ${team} · ${clock(timeMs)}   ·   ${score}`, font(17, '#c9d1e0'), 0.5);
@@ -229,7 +287,8 @@ export default class MatchSystem {
     // Your typing
     y += 10;
     const t = you.typing;
-    text(640, y, `Your typing   accuracy ${Math.round(you.accuracy * 100)}% (${t.finished} of ${t.started} words)   ·   ${Math.round(you.wpm)} WPM   ·   ${you.typos} typos   ·   ${Math.round(you.damageTaken)} damage taken`, font(16, '#ffffff'), 0.5);
+    const acc = t.started ? `${Math.round(you.accuracy * 100)}% (${t.finished} of ${t.started} words)` : '-- (no words typed)';
+    text(640, y, `Your typing   accuracy ${acc}   ·   ${Math.round(you.wpm)} WPM   ·   ${you.typos} typos   ·   ${Math.round(you.damageTaken)} damage taken`, font(16, '#ffffff'), 0.5);
 
     // Awards (left) and your best results here (right)
     y += 40;
@@ -300,11 +359,28 @@ export default class MatchSystem {
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   }
 
+  // The First fight's one hint, under the score: until your second kill or
+  // FIRST_FIGHT.hintMs, whichever comes first.
+  showHint() {
+    const scene = this.scene;
+    const hint = scene.add
+      .text(640, 98, FIRST_FIGHT.hint, { fontFamily: TITLE_FONT, fontSize: '16px', fontStyle: 'bold', color: '#ffe9a8', stroke: '#0d1114', strokeThickness: 4, backgroundColor: '#0d1114cc', padding: { x: 14, y: 6 } })
+      .setOrigin(0.5, 0).setScrollFactor(0).setDepth(HUD_DEPTH).setLetterSpacing(1);
+    const fade = () => {
+      if (!hint.active || hint.fading) return;
+      hint.fading = true;
+      scene.tweens.add({ targets: hint, alpha: 0, duration: 600, onComplete: () => hint.destroy() });
+    };
+    scene.time.delayedCall(FIRST_FIGHT.hintMs, fade);
+    const check = scene.time.addEvent({ delay: 300, loop: true, callback: () => { if (scene.kills >= 2) { fade(); check.remove(); } } });
+    this.hint = hint;
+  }
+
   // A big title with a line under it (only when the match starts).
   banner(title, line) {
     const scene = this.scene;
-    const t = scene.add.text(640, 200, title, { fontFamily: 'monospace', fontSize: '40px', color: '#ffd166', fontStyle: 'bold', stroke: '#000000', strokeThickness: 6 }).setOrigin(0.5).setScrollFactor(0).setDepth(HUD_DEPTH);
-    const l = scene.add.text(640, 248, line, { fontFamily: 'monospace', fontSize: '20px', color: '#ffffff', stroke: '#000000', strokeThickness: 4 }).setOrigin(0.5).setScrollFactor(0).setDepth(HUD_DEPTH);
-    scene.tweens.add({ targets: [t, l], alpha: 0, delay: 2600, duration: 700, onComplete: () => { t.destroy(); l.destroy(); } });
+    const b = callout(scene, { title: title.toUpperCase(), sub: line, tone: 'info', y: 210, size: 44, depth: HUD_DEPTH, plate: 0.55 });
+    this.bannerCallout = b;
+    scene.time.delayedCall(2600, () => b.hide(700));
   }
 }

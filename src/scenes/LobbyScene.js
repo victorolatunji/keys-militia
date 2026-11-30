@@ -110,7 +110,7 @@ export default class LobbyScene extends Phaser.Scene {
 
     this.drawArmoury();
     this.add.text(LEFT, 30, `LOBBY · ${this.mode.name.toUpperCase()}`, { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: GOLD, stroke: '#000000', strokeThickness: 5 });
-    this.add.text(LEFT, 64, '< > or ←/→: browse · Enter: pick · I: info · D: solo/duo · Tab: slot · Q/E: map · A: arsenal · R: ready · Esc: back', { fontFamily: FONT, fontSize: '12px', color: '#a49d95', stroke: '#000000', strokeThickness: 3 });
+    this.add.text(LEFT, 64, '←/→ browse  ·  Enter pick  ·  I info  ·  Tab slot  ·  Esc back', { fontFamily: FONT, fontSize: '16px', color: '#dcd1bf', backgroundColor: '#0d1114cc', padding: { x: 8, y: 3 } }); // (a plate: it sits over the armoury's lamps)
     this.drawStage();
     this.drawSide();
     makeButton(this, 1180, 46, 'ARSENAL', () => (this.arsenal ? this.closeArsenal() : this.openArsenal()), { key: null, keyLabel: 'A', size: 16, once: false, sound: null });
@@ -207,8 +207,8 @@ export default class LobbyScene extends Phaser.Scene {
     makeButton(this, 610, 300, '▶', () => this.browse(1), { key: 'RIGHT', keyLabel: '', size: 26, once: false, sound: null });
     // Name, type, (i), what it is for you
     this.stageName = this.add.text(STAGE_X, 532, '', { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: '#ffffff', stroke: '#000000', strokeThickness: 5 }).setOrigin(0.5, 0);
-    this.stageType = this.add.text(STAGE_X, 564, '', { fontFamily: FONT, fontSize: '14px', color: '#a49d95' }).setOrigin(0.5, 0);
-    this.stageTag = this.add.text(STAGE_X, 102, '', { fontFamily: FONT, fontSize: '13px', fontStyle: 'bold', color: '#0d1114', padding: { x: 6, y: 2 } }).setOrigin(0.5, 0);
+    this.stageType = this.add.text(STAGE_X, 564, '', { fontFamily: FONT, fontSize: '16px', color: '#a49d95' }).setOrigin(0.5, 0);
+    this.stageTag = this.add.text(STAGE_X, 102, '', { fontFamily: FONT, fontSize: '15px', fontStyle: 'bold', color: '#0d1114', padding: { x: 6, y: 2 } }).setOrigin(0.5, 0).setDepth(15); // over the character's hair
     this.infoBtn = makeButton(this, 0, 548, 'i', () => this.openInfo(CAST[this.cursor]), { keyLabel: '', size: 15, once: false, sound: null });
     this.pickBtn = makeButton(this, STAGE_X, 608, 'PICK', () => this.pick(CAST[this.cursor]), { keyLabel: 'Enter', size: 17, once: false, sound: null });
     // The row of heads: where you are in the cast, click one to jump
@@ -294,20 +294,20 @@ export default class LobbyScene extends Phaser.Scene {
     for (const [slot, x] of [['you', X0 + 30], ['partner', X0 + 305]]) {
       const box = this.add.rectangle(x, 146, 255, 150, 0x1a1f24, 1).setOrigin(0).setStrokeStyle(2, 0x30353b).setInteractive({ useHandCursor: true });
       box.on('pointerdown', () => this.setSlot(slot));
-      const label = this.add.text(x + 10, 154, slot === 'you' ? 'YOU' : 'PARTNER', { fontFamily: FONT, fontSize: '13px', fontStyle: 'bold', color: '#a49d95' });
-      const name = this.add.text(x + 128, 256, '', { fontFamily: FONT, fontSize: '15px', fontStyle: 'bold', color: '#ffffff', align: 'center' }).setOrigin(0.5, 0);
-      const sub = this.add.text(x + 128, 275, '', { fontFamily: FONT, fontSize: '11px', color: '#a49d95' }).setOrigin(0.5, 0);
+      const label = this.add.text(x + 10, 154, slot === 'you' ? 'YOU' : 'PARTNER', { fontFamily: FONT, fontSize: '15px', fontStyle: 'bold', color: '#a49d95' });
+      const name = this.add.text(x + 128, 254, '', { fontFamily: FONT, fontSize: '17px', fontStyle: 'bold', color: '#ffffff', align: 'center' }).setOrigin(0.5, 0);
+      const sub = this.add.text(x + 128, 276, '', { fontFamily: FONT, fontSize: '14px', color: '#a49d95' }).setOrigin(0.5, 0);
       this.slotViews[slot] = { box, label, name, sub, x, rig: null, key: null };
     }
     // Map: < name > and its picture
-    this.add.text(X0 + 30, 310, 'MAP', { fontFamily: FONT, fontSize: '13px', fontStyle: 'bold', color: '#a49d95' });
+    this.add.text(X0 + 30, 310, 'MAP', { fontFamily: FONT, fontSize: '15px', fontStyle: 'bold', color: '#a49d95' });
     makeButton(this, X0 + 60, 345, '◀', () => this.changeMap(-1), { key: 'Q', keyLabel: 'Q', size: 16, once: false, sound: null });
     this.mapText = this.add.text(X0 + 295, 345, '', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5);
     makeButton(this, X0 + 530, 345, '▶', () => this.changeMap(1), { key: 'E', keyLabel: 'E', size: 16, once: false, sound: null });
     this.add.rectangle(X0 + 295, 474, 384, 220, 0x0d1114, 1).setStrokeStyle(2, 0x30353b);
     this.mapPic = this.add.image(X0 + 295, 474, '__DEFAULT').setVisible(false);
-    this.mapNone = this.add.text(X0 + 295, 474, 'no picture yet', { fontFamily: FONT, fontSize: '13px', color: '#4d5967' }).setOrigin(0.5);
-    this.mapNote = this.add.text(X0 + 295, 596, '', { fontFamily: FONT, fontSize: '12px', color: '#a49d95' }).setOrigin(0.5);
+    this.mapNone = this.add.text(X0 + 295, 474, 'no picture yet', { fontFamily: FONT, fontSize: '15px', color: '#4d5967' }).setOrigin(0.5);
+    this.mapNote = this.add.text(X0 + 295, 596, '', { fontFamily: FONT, fontSize: '15px', color: '#a49d95' }).setOrigin(0.5);
     // Ready
     makeButton(this, X0 + 295, 645, 'READY', () => this.ready(), { key: 'R', size: 26, color: '#d2a35f', once: false, sound: null });
   }
@@ -391,7 +391,7 @@ export default class LobbyScene extends Phaser.Scene {
     };
     add(this.add.rectangle(W / 2, H / 2, W, H, 0x0d1114, 0.94).setInteractive()); // blocks clicks behind
     add(this.add.text(40, 22, 'ARSENAL', { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: GOLD, stroke: '#000000', strokeThickness: 5 }));
-    add(this.add.text(220, 34, 'every weapon and throwable, by family · point at one for its details', { fontFamily: FONT, fontSize: '13px', color: '#a49d95' }));
+    add(this.add.text(220, 34, 'every weapon and throwable, by family · point at one for its details', { fontFamily: FONT, fontSize: '16px', color: '#a49d95' }));
     const detail = add(this.add.text(W / 2, H - 44, '', { fontFamily: FONT, fontSize: '15px', color: '#dcd1bf', align: 'center' }).setOrigin(0.5));
     const rows = [...Object.entries(WEAPON_CATEGORIES).map(([cat, c]) => ({ name: c.name, items: Object.entries(WEAPONS).filter(([, w]) => w.category === cat).map(([key, w]) => ({ key, w, tex: cat === 'melee' ? meleeKey(key) : gunKey(key) })) })),
       { name: 'Throwables', items: Object.entries(THROWABLES).map(([key, w]) => ({ key, w, tex: throwKey(key), thrown: true })) }];
@@ -400,7 +400,7 @@ export default class LobbyScene extends Phaser.Scene {
     rows.forEach((row, ri) => {
       const y = top + ri * rowH + rowH / 2;
       add(this.add.rectangle(W / 2, y, W - 60, rowH - 4, 0x1a1f24, 0.85).setStrokeStyle(1, 0x30353b)); // the rack
-      add(this.add.text(44, y, row.name.toUpperCase(), { fontFamily: FONT, fontSize: '12px', fontStyle: 'bold', color: '#a49d95' }).setOrigin(0, 0.5));
+      add(this.add.text(44, y, row.name.toUpperCase(), { fontFamily: FONT, fontSize: '14px', fontStyle: 'bold', color: '#a49d95' }).setOrigin(0, 0.5));
       const step = Math.min(104, (W - 240) / Math.max(1, row.items.length));
       row.items.forEach((it, i) => {
         const x = 230 + i * step + step / 2;
@@ -408,7 +408,7 @@ export default class LobbyScene extends Phaser.Scene {
         const img = add(this.add.image(x, y - 6, it.tex));
         const maxW = it.thrown ? 30 : step - 14;
         img.setScale(Math.min(maxW / img.width, (rowH - 22) / img.height));
-        const label = add(this.add.text(x, y + rowH / 2 - 10, it.w.name, { fontFamily: FONT, fontSize: '9px', color: '#8a837b' }).setOrigin(0.5));
+        const label = add(this.add.text(x, y + rowH / 2 - 10, it.w.name, { fontFamily: FONT, fontSize: '11px', color: '#8a837b' }).setOrigin(0.5));
         const hit = add(this.add.rectangle(x, y, step - 4, rowH - 6, 0xffffff, 0.001).setInteractive({ useHandCursor: true }));
         hit.on('pointerover', () => {
           uiSound(this, 'ui-move', 0.7);

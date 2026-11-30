@@ -13,6 +13,7 @@ import BlastFx from '../systems/BlastFx.js';
 import { JUICE } from '../data/effects.js';
 import Bot from '../entities/Bot.js';
 import Hud from '../ui/Hud.js';
+import MarkerSystem from '../systems/MarkerSystem.js';
 import VoidSystem from '../systems/VoidSystem.js';
 import TypingSystem from '../systems/TypingSystem.js';
 import WeaponSystem from '../systems/WeaponSystem.js';
@@ -27,7 +28,9 @@ import BackdropSystem from '../systems/BackdropSystem.js';
 import { MAPS, MAP_SELECT, TILE_FAMILY } from '../data/maps.js';
 const BREAKS = new Set(['thin', 'crumble']); // tiles that give way under you: never a spawn
 import { PLAYER } from '../data/player.js';
-import { MODES, MODE_SELECT } from '../data/modes.js';
+import { MODES, MODE_SELECT, FIRST_FIGHT } from '../data/modes.js';
+import { makeButton } from '../ui/Button.js';
+import { callout } from '../ui/Callout.js';
 import MatchSystem from '../systems/MatchSystem.js';
 import StatsSystem from '../systems/StatsSystem.js';
 import TrainingSystem from '../systems/TrainingSystem.js';
@@ -98,7 +101,7 @@ export default class GameScene extends Phaser.Scene {
     this.characterKey = data.characterKey ?? this.characterKey ?? 'player';
     if (this.mode.training) this.characterKey = TRAINING.character; // Training is always Victor, the hero
     if (CAST.find((c) => c.key === this.characterKey)?.playable === false) this.characterKey = 'player'; // the Drone and the K9 aren't playable
-    this.skipIntro = Boolean(data.skipIntro);
+    this.skipIntro = Boolean(data.skipIntro) || Boolean(this.mode.firstFight); // (the First fight never has an intro box, restarts too)
     this.replay = Boolean(data.replay); // PLAY AGAIN: just the countdown, no intro pop-up
     this.deaths = 0;
     this.suicides = 0;
@@ -194,6 +197,7 @@ export default class GameScene extends Phaser.Scene {
     // Everyone's numbers for the end-of-match screen (before anyone spawns).
     this.stats = new StatsSystem(this);
     this.match = ramp || waves ? new MatchSystem(this, this.mode) : null;
+    if (this.mode.firstFight) this.setUpFirstFight();
     // The field starts empty: the enemies only come once the match starts
     // (after the countdown), dropping in one by one (startMatch).
     this.bots = [];
@@ -220,21 +224,11 @@ export default class GameScene extends Phaser.Scene {
     this.cameras.main.startFollow(this.player, true, 0.1, 0.1);
 
     this.hud = new Hud(this);
+    this.markers = new MarkerSystem(this); // arrows to enemies off screen
     this.unstuck = new Unstuck(this);
 
-    // Center-screen message (death notice for now).
-    this.message = this.add
-      .text(640, 300, '', {
-        fontFamily: 'monospace',
-        fontSize: '36px',
-        color: '#ffffff',
-        backgroundColor: '#000000aa',
-        padding: { x: 16, y: 8 },
-      })
-      .setOrigin(0.5)
-      .setScrollFactor(0)
-      .setDepth(100)
-      .setVisible(false);
+    // Center-screen death notice (a Callout, made when you die).
+    this.message = null;
 
     // Debug readout, pinned to the screen.
     this.debugText = this.add
@@ -291,9 +285,29 @@ export default class GameScene extends Phaser.Scene {
     this.hiddenPause = false;
     this.game.events.on('hidden', onHidden);
     this.game.events.on('visible', onVisible);
+    // Leaving fullscreen mid-match pauses too. In fullscreen the browser uses
+    // Esc to leave it and the game never sees the key, so without this you'd
+    // press Esc twice to pause. Our own fullscreen sends 'leavefullscreen';
+    // a site's fullscreen around the game (CrazyGames) only shrinks the
+    // window, so a big drop in window size counts as leaving it too.
+    const onLeaveFullscreen = () => {
+      if (!this.scene.isActive() || this.matchOver || !this.started) return;
+      this.openPause();
+    };
+    const area = () => window.innerWidth * window.innerHeight;
+    let lastArea = area();
+    const onResize = () => {
+      const now = area();
+      if (now < lastArea * 0.75) onLeaveFullscreen();
+      lastArea = now;
+    };
+    this.scale.on('leavefullscreen', onLeaveFullscreen);
+    window.addEventListener('resize', onResize);
     this.events.once('shutdown', () => {
       this.game.events.off('hidden', onHidden);
       this.game.events.off('visible', onVisible);
+      this.scale.off('leavefullscreen', onLeaveFullscreen);
+      window.removeEventListener('resize', onResize);
     });
   }
 
@@ -336,29 +350,26 @@ export default class GameScene extends Phaser.Scene {
   // slow motion under a big banner (VICTORY, DEFEAT...), nobody can be hurt,
   // then the world stops and then() shows the result screen. Every mode
   // and Training end this way.
-  endSequence(title, color, then) {
+  // tone: 'win', 'lose' or 'draw' (the Callout's colours). sub: a line under the title.
+  endSequence(title, tone, then, sub = null) {
     if (this.ending) return;
     this.matchOver = true; // stats, typing and partners stop counting
     this.ending = true;
-    this.message?.setVisible(false);
+    this.message?.destroy();
+    this.message = null;
     // The music: a short win or lose sting (when added), else it fades out.
-    const won = /VICTORY|WELL DONE|YOU WIN/.test(title);
-    const lost = /DEFEAT|GAME OVER|YOU LOSE/.test(title);
-    if (won || lost) Music.play(this, won ? 'win' : 'lose', { once: true });
+    if (tone === 'win' || tone === 'lose') Music.play(this, tone, { once: true });
     else Music.stop();
     this.physics.world.timeScale = ENDING.slowMo; // >1 = slower
     this.tweens.timeScale = 1 / ENDING.slowMo; // (blood, sparks, flashes too)
-    const banner = this.add
-      .text(640, 250, title, { fontFamily: 'monospace', fontSize: '72px', fontStyle: 'bold', color, stroke: '#131112', strokeThickness: 10 })
-      .setOrigin(0.5).setScrollFactor(0).setDepth(140).setScale(0.6).setAlpha(0);
-    this.tweens.add({ targets: banner, scale: 1, alpha: 1, duration: 320 / ENDING.slowMo, ease: 'Back.easeOut' }); // (tweens are slowed: this one pops at full speed)
+    const banner = callout(this, { title, sub, tone, y: 250, size: 64, depth: 140, speed: ENDING.slowMo }); // (tweens run slowMo times slower: this makes it pop at full speed)
     this.cameras.main.flash(180, 255, 255, 255, false);
     this.time.delayedCall(ENDING.ms, () => {
       this.ending = false;
       this.physics.world.timeScale = 1;
       this.tweens.timeScale = 1;
       this.physics.world.pause();
-      this.tweens.add({ targets: banner, alpha: 0, duration: 200, onComplete: () => banner.destroy() });
+      banner.hide(200);
       then();
     });
   }
@@ -369,6 +380,17 @@ export default class GameScene extends Phaser.Scene {
     if (this.matchOver || !this.started || !this.scene.isActive()) return;
     this.scene.launch('Intro', { kind: 'pause', modeKey: this.mode.key });
     this.scene.pause();
+  }
+
+  // The First fight: remembered as seen (a returning player goes to the
+  // menu), and a SKIP button bottom right that leaves for the menu any time.
+  setUpFirstFight() {
+    try {
+      window.localStorage.setItem(FIRST_FIGHT.storageKey, '1');
+    } catch {
+      // storage blocked: it just shows again next time
+    }
+    makeButton(this, 1210, 694, 'SKIP  ▸', () => this.toMenu(), { size: 16, fixed: true, depth: 120, sound: 'ui-back' });
   }
 
   // Back to the main menu.
@@ -482,6 +504,21 @@ export default class GameScene extends Phaser.Scene {
     if (walks) {
       const point = this.walkerSpawnPoint();
       if (point) return point;
+    }
+
+    // The First fight: they drop in a screen away from you (left or right),
+    // not across the map where a wide gap would keep them from reaching you.
+    if (this.mode.firstFight && !this.map.enclosed) {
+      const W = this.groundLayer.tilemap.widthInPixels;
+      const [near, far] = FIRST_FIGHT.spawnPx;
+      const sides = Phaser.Utils.Array.Shuffle([1, -1]);
+      for (const dir of sides) {
+        const lo = Phaser.Math.Clamp(this.player.x + dir * (dir > 0 ? near : far), 64, W - 64);
+        const hi = Phaser.Math.Clamp(this.player.x + dir * (dir > 0 ? far : near), 64, W - 64);
+        if (hi - lo < 128) continue;
+        const spot = this.airSpawn(Phaser.Math.Between(lo, hi), lo, hi);
+        if (spot) return { x: spot.x, y: Math.max(40, spot.y - START.extraDropPx) };
+      }
     }
 
     // Military (and anything that flies with a jetpack) drop in from the sky
@@ -672,13 +709,15 @@ export default class GameScene extends Phaser.Scene {
       attacker.kills += 1;
       message = `Killed by a ${attacker.config.name}`;
     }
-    this.message.setText(message).setVisible(true);
+    this.message?.destroy();
+    this.message = callout(this, { title: message.toUpperCase(), tone: 'lose', y: 300, size: 34, depth: 100, plate: 0.6 });
     this.stats.onPlayerDeath(cause === 'bot' ? attacker : null);
     this.match?.onPlayerDeath(cause, cause === 'bot' ? attacker : null);
 
     this.time.delayedCall(PLAYER.respawnDelay, () => {
       if (this.matchOver) return;
-      this.message.setVisible(false);
+      this.message?.hide(250);
+      this.message = null;
       if (!this.training) this.player.spawnPoint = Phaser.Utils.Array.GetRandom(this.playerSpawns);
       this.player.respawn();
       this.stats.onPlayerRespawn();
@@ -716,6 +755,7 @@ export default class GameScene extends Phaser.Scene {
     if (this.partner) this.voidSystem?.update(this.partner.bot);
     this.unstuck.update(time, [this.player, this.partner?.bot, ...this.bots]); // nobody stays inside the ground (B-020)
     this.hud.update(this.player, this.typing, this.weapons);
+    this.markers.update(realDelta);
 
     const b = this.player.body;
     const lock = this.typing.lock;

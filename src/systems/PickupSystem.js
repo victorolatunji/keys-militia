@@ -8,19 +8,23 @@ import { iconKey } from '../ui/Icons.js';
 import { itemArtKey, dropKey } from '../ui/ItemArt.js';
 import { gunKey, throwKey } from '../entities/CharacterRig.js';
 
-const SLOT_KEYS = { 1: 0, 2: 1 }; // number key -> gun slot index
-const AUTO_PICKUP_PX = 44;        // walk this close: health, Jet Boost, more of your throwable
-const ITEM_KEY = '3';             // throwables, Jet Boost, Riot Shield, Health Pack, Armor Vest
+const AUTO_PICKUP_PX = 44;        // walk this close: Health Pack (if hurt), Armor Vest, more of your throwable
+const GEAR_KEY = 'Enter';         // loose guns, Jet Boost, Riot Shield
+const ITEM_KEY = '3';             // throwables
+// Items Enter takes (TrainingSystem: Enter skips a lesson only when none is in reach).
+export const ENTER_PICKS = ['gun', 'boost', 'shield'];
 
 // Get near a landed crate or a loose item: it gets a yellow outline and a
 // panel at the bottom of the screen shows what's inside (icon and name).
 // Crates: a choice of guns, one per family. Keys 1-6 take that gun (into an
 // empty gun slot, else the gun in your hand; your old gun drops beside the
 // crate). 2 picks, then the crate is empty.
-// Loose guns: 1 / 2 swap that gun slot (your old gun is left in its place,
-// with its ammo). Holding the same gun: its number refills your ammo.
-// Throwables, Jet Boost and Riot Shield: key 3.
-// The game never pauses, and digits never clash with typing (letters only).
+// Loose guns, Jet Boost and Riot Shield: Enter. A loose gun goes into an
+// empty gun slot, else replaces the gun in your hand (gun 1 if you hold your
+// melee weapon); your old gun is left in its place, with its ammo. Holding
+// the same gun: Enter refills your ammo.
+// Throwables: key 3. Health Pack (when hurt) and Armor Vest: walk over them.
+// The game never pauses, and Enter and digits never clash with typing (letters only).
 export default class PickupSystem {
   constructor(scene, player, weapons, airdrops) {
     this.scene = scene;
@@ -90,7 +94,7 @@ export default class PickupSystem {
   }
 
   // Walk over these and they're yours, no key needed (AUTO_PICKUP_PX):
-  //   Health Pack (only if you're hurt), Jet Boost, Armor Vest (unless yours
+  //   Health Pack (only if you're hurt), Armor Vest (unless yours
   //   is full), and more of a throwable
   //   you already carry (until that slot is full; the rest stays on the ground).
   autoPickup() {
@@ -104,10 +108,6 @@ export default class PickupSystem {
         const healed = this.player.heal(ITEMS.healthPack.heal);
         source.remove();
         this.picked(`${healed} HP`, 'heal');
-      } else if (item.type === 'boost') {
-        this.weapons.pickBoost();
-        source.remove();
-        this.picked(ITEMS.jetBoost.name);
       } else if (item.type === 'armor' && !(this.player.armor && this.player.armor.points >= ITEMS.armorVest.points)) {
         this.player.equipArmor(ITEMS.armorVest);
         source.remove();
@@ -143,21 +143,21 @@ export default class PickupSystem {
     }
 
     if (item.type === 'boost') {
-      return { title: ITEMS.jetBoost.name.toUpperCase(), options: [{ key: ITEM_KEY, label: 'use (fuel stays full)', enabled: true }] };
+      return { title: ITEMS.jetBoost.name.toUpperCase(), options: [{ key: GEAR_KEY, label: 'use (fuel stays full)', enabled: true }] };
     }
 
     if (item.type === 'health') {
       const full = this.player.hp >= this.player.stats.maxHp;
       const cfg = ITEMS.healthPack;
-      return { title: cfg.name.toUpperCase(), options: [{ key: ITEM_KEY, label: full ? 'HP full' : `heal +${cfg.heal} HP`, enabled: !full }] };
+      return { title: cfg.name.toUpperCase(), options: [{ key: '', label: full ? 'HP full: left for later' : `walk over it: +${cfg.heal} HP`, enabled: false }] };
     }
 
     if (item.type === 'armor') {
       const cfg = ITEMS.armorVest;
       const worn = this.player.armor;
       const full = worn && worn.points >= cfg.points;
-      const label = full ? 'vest full' : worn ? `replace your vest (${Math.ceil(worn.points)}/${cfg.points})` : 'wear (stops most bullet damage)';
-      return { title: cfg.name.toUpperCase(), options: [{ key: ITEM_KEY, label, enabled: !full }] };
+      const label = full ? 'vest full: left for later' : worn ? `walk over it: new vest (yours ${Math.ceil(worn.points)}/${cfg.points})` : 'walk over it to wear (stops most bullet damage)';
+      return { title: cfg.name.toUpperCase(), options: [{ key: '', label, enabled: false }] };
     }
 
     if (item.type === 'shield') {
@@ -166,7 +166,7 @@ export default class PickupSystem {
       const worn = item.hp && item.hp < max ? ` ${item.hp}/${max}` : '';
       return {
         title: `${ITEMS.riotShield.name.toUpperCase()}${worn}`,
-        options: [{ key: ITEM_KEY, label: has ? 'replace your shield' : 'equip (pistol, SMG or melee only)', enabled: true }],
+        options: [{ key: GEAR_KEY, label: has ? 'replace your shield' : 'equip (pistol, SMG or melee only)', enabled: true }],
       };
     }
 
@@ -174,25 +174,26 @@ export default class PickupSystem {
       const config = WEAPONS[item.key];
       const title = `${config.name.toUpperCase()} (${this.ammoOf(item)} shots)`;
 
-      // Already holding this gun: its slot number refills your ammo.
+      // Already holding this gun: Enter refills your ammo.
       const heldSlot = w.slotOf(item.key);
       if (heldSlot !== -1) {
         const have = w.ammo[heldSlot];
         const full = have >= config.ammo;
         const label = full ? 'ammo full' : `refill ammo (${have}/${config.ammo})`;
-        return { title, options: [{ key: String(heldSlot + 1), label, enabled: !full, art: gunKey(item.key) }] };
+        return { title, options: [{ key: GEAR_KEY, label, enabled: !full, art: gunKey(item.key) }] };
       }
 
-      const options = GUN_SLOTS.map((slot) => {
-        const gun = w.slots[slot];
-        return {
-          key: String(slot + 1),
+      const slot = this.gunSlot();
+      const gun = w.slots[slot];
+      return {
+        title,
+        options: [{
+          key: GEAR_KEY,
           label: gun ? `swap for ${gun.name} (${w.ammo[slot]})` : 'take (empty slot)',
           enabled: true,
           art: gun ? gunKey(gun.key) : null, // the gun you'd give up
-        };
-      });
-      return { title, options };
+        }],
+      };
     }
 
     // Throwable: two slots. Same kind: top up. A free slot: goes there.
@@ -226,34 +227,30 @@ export default class PickupSystem {
     if (item.type === 'crate') {
       const index = Number(event.key) - 1;
       if (index >= 0 && index < item.options.length) this.pickFromCrate(crate, index);
-    } else if (item.type === 'boost' && event.key === ITEM_KEY) {
+    } else if (item.type === 'boost' && event.key === GEAR_KEY) {
       this.weapons.pickBoost();
       crate.remove();
       this.picked(ITEMS.jetBoost.name);
-    } else if (item.type === 'health' && event.key === ITEM_KEY) {
-      if (this.player.hp >= this.player.stats.maxHp) return;
-      const healed = this.player.heal(ITEMS.healthPack.heal);
-      crate.remove();
-      this.picked(`${healed} HP`, 'heal');
-    } else if (item.type === 'armor' && event.key === ITEM_KEY) {
-      const worn = this.player.armor;
-      if (worn && worn.points >= ITEMS.armorVest.points) return;
-      this.player.equipArmor(ITEMS.armorVest);
-      crate.remove();
-      this.picked(ITEMS.armorVest.name, 'armor');
-    } else if (item.type === 'shield' && event.key === ITEM_KEY) {
+    } else if (item.type === 'shield' && event.key === GEAR_KEY) {
       this.weapons.pickShield(crate.item.hp);
       crate.remove();
       this.picked(ITEMS.riotShield.name);
-    } else if (item.type === 'gun' && event.key in SLOT_KEYS) {
-      const slot = SLOT_KEYS[event.key];
+    } else if (item.type === 'gun' && event.key === GEAR_KEY) {
       const heldSlot = this.weapons.slotOf(item.key);
-
-      if (heldSlot === -1) this.takeGun(crate, slot);
-      else if (slot === heldSlot) this.refillAmmo(crate, slot);
+      if (heldSlot === -1) this.takeGun(crate, this.gunSlot());
+      else this.refillAmmo(crate, heldSlot);
     } else if (item.type === 'throwable' && event.key === ITEM_KEY) {
       this.takeThrowable(crate);
     }
+  }
+
+  // Which gun slot a loose gun goes into: an empty one, else the gun in your
+  // hand (gun 1 if you're holding your melee weapon).
+  gunSlot() {
+    const w = this.weapons;
+    const empty = GUN_SLOTS.find((i) => !w.slots[i]);
+    if (empty !== undefined) return empty;
+    return GUN_SLOTS.includes(w.active) ? w.active : GUN_SLOTS[0];
   }
 
   // Which gun slot the next crate pick goes into: an empty one; else, on a

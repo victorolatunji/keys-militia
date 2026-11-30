@@ -366,7 +366,29 @@ export default class Player extends Phaser.GameObjects.Rectangle {
   updateAimingAir(dt) {
     this.thrusting = false;
     this.body.setAccelerationY(0);
+    this.glide(dt); // aiming a throw mid-air floats down too
     this.refillFuel(dt);
+  }
+
+  // Glide: in the air with a working jetpack (fuel or not) and not thrusting
+  // or diving. A short hang at the top of a flight (gravity eased), then the
+  // fall is held to a float. Walkers and leapers (no jetpack) fall as before.
+  glide(dt) {
+    if (this.onGround || this.body.blocked.down || !(this.stats.fuelMax > 0) || this.jetLocked) return;
+    const s = this.stats;
+    const vy = this.body.velocity.y;
+    if (Math.abs(vy) < s.glideHangSpeed) {
+      this.body.setAccelerationY(-this.scene.physics.world.gravity.y * s.glideHangLift);
+    }
+    if (vy >= s.glideFallSpeed * 0.9) {
+      // At glide speed: gravity no longer adds speed, and a faster fall
+      // (a blast, a dive you let go of) eases down to it.
+      this.body.setAccelerationY(-this.scene.physics.world.gravity.y);
+      if (vy > s.glideFallSpeed) {
+        const k = 1 - Math.pow(1 - s.glideEase, dt * 60); // same feel at any frame rate
+        this.body.setVelocityY(vy + (s.glideFallSpeed - vy) * k);
+      }
+    }
   }
 
   // Down on the ground: crouch. A smaller target (the hitbox shrinks from
@@ -405,6 +427,7 @@ export default class Player extends Phaser.GameObjects.Rectangle {
       this.body.setAccelerationY(this.stats.descendBoost);
     } else {
       this.body.setAccelerationY(0);
+      this.glide(dt);
     }
 
     // Cap upward speed so the jetpack feels controlled (a bit higher when boosted).
@@ -427,7 +450,7 @@ export default class Player extends Phaser.GameObjects.Rectangle {
   // Your name over your head, so you can find yourself in a fight.
   showTag(text) {
     this.tag ??= this.scene.add
-      .text(0, 0, '', { fontFamily: 'monospace', fontSize: '12px', fontStyle: 'bold', color: '#4cc9f0', backgroundColor: '#000000aa', padding: { x: 4, y: 1 } })
+      .text(0, 0, '', { fontFamily: 'monospace', fontSize: '15px', fontStyle: 'bold', color: '#4cc9f0', backgroundColor: '#000000aa', padding: { x: 5, y: 1 } })
       .setOrigin(0.5)
       .setDepth(44);
     this.tag.setText(text);

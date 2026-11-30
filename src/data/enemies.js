@@ -430,6 +430,8 @@ export const BOT_AI = {
   // Jetpack
   climbMarginPx: 48,      // flies up when its goal is this much higher
   hoverFallSpeed: 30,     // over a gap or the void: thrusts when falling faster
+  diveBelowPx: 160,       // jetpack bots dive (Down) when their goal is this far below...
+  diveStopPx: 70,         // ...and stop diving this close to the ground (land standing)
   crossFuel: 40,          // won't start crossing a gap with less fuel
   reserveFuel: 25,        // under this, it lands to refuel...
   refuelTo: 90,           // ...and stays down until it has this much

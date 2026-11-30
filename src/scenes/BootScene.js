@@ -6,7 +6,8 @@ import { partKey, gunKey, meleeKey } from '../entities/CharacterRig.js';
 import { projKey, fxKey } from '../systems/ShotFx.js';
 import { dropKey, utilKey } from '../ui/ItemArt.js';
 import { MAPS, MAP_SELECT } from '../data/maps.js';
-import { MODES, MODE_SELECT } from '../data/modes.js';
+import { MODES, MODE_SELECT, FIRST_FIGHT } from '../data/modes.js';
+import { TRAINING } from '../data/training.js';
 import { PARTNER } from '../data/partner.js';
 import { createIconTextures } from '../ui/Icons.js';
 import { TITLE } from '../data/menu.js';
@@ -14,6 +15,16 @@ import { makeButton } from '../ui/Button.js';
 
 // Which map to open: ?map=forest in the address, else the last one picked
 // with F6, else the default.
+// Never played: no First fight yet, never offered or done Training, no lobby picks saved.
+function isFirstVisit() {
+  try {
+    const s = window.localStorage;
+    return ![FIRST_FIGHT.storageKey, TRAINING.storageKey, TRAINING.storageKey + '.offered', 'keys-militia.lobby'].some((k) => s.getItem(k));
+  } catch {
+    return false; // storage blocked: the menu (the First fight would repeat every visit)
+  }
+}
+
 function startingMap() {
   const fromUrl = new URLSearchParams(window.location.search).get('map');
   if (MAPS[fromUrl]) return fromUrl;
@@ -176,7 +187,7 @@ export default class BootScene extends Phaser.Scene {
   soundHint() {
     if (!this.sound.locked) return;
     const { width: W, height: H } = this.scale;
-    const hint = this.add.text(W / 2, H - 146, 'CLICK OR PRESS ANY KEY FOR SOUND', { fontFamily: TITLE.font, fontSize: '14px', fontStyle: 'bold', color: '#d9e6ee', stroke: '#0d1114', strokeThickness: 4 }).setOrigin(0.5);
+    const hint = this.add.text(W / 2, H - 146, 'CLICK OR PRESS ANY KEY FOR SOUND', { fontFamily: TITLE.font, fontSize: '17px', fontStyle: 'bold', color: '#d9e6ee', stroke: '#0d1114', strokeThickness: 4 }).setOrigin(0.5);
     this.tweens.add({ targets: hint, alpha: 0.35, duration: 650, yoyo: true, repeat: -1 });
     this.sound.once('unlocked', () => hint.destroy());
   }
@@ -223,7 +234,15 @@ export default class BootScene extends Phaser.Scene {
       this.scene.start('Game', { mapKey: startingMap(), modeKey: startingMode(), partnerKey: startingPartner(), characterKey: q.get('character') ?? 'player', skipIntro: q.get('intro') !== '1' });
       return;
     }
-    const go = makeButton(this, this.scale.width / 2, this.scale.height - 44, 'PRESS ENTER', () => this.scene.start('Menu'), { key: 'ENTER', keyLabel: '', size: 22, color: TITLE.gold });
+    // A brand-new player's first click goes straight into the First fight;
+    // anyone who has played before goes to the menu.
+    const go = makeButton(this, this.scale.width / 2, this.scale.height - 44, 'PRESS ENTER', () => {
+      if (isFirstVisit()) {
+        this.scene.start('Game', { modeKey: 'first', mapKey: FIRST_FIGHT.map, characterKey: FIRST_FIGHT.character, partnerKey: FIRST_FIGHT.partner, skipIntro: true });
+      } else {
+        this.scene.start('Menu');
+      }
+    }, { key: 'ENTER', keyLabel: '', size: 22, color: TITLE.gold });
     this.tweens.add({ targets: go, alpha: 0.45, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.input.once('pointerdown', () => go.run());
   }

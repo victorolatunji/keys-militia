@@ -89,7 +89,7 @@ export const MAPS = {
       colors: [0x2f3e46, 0x52616b, 0x84898f, 0x9a9e94, 0x4a5a52], // overcast, smoke in the air
       sun: { color: 0xe9d8a6, x: 0.78, y: 0.12, size: 0.8 },
       clouds: { count: 10, color: 0xa0a4a8 },
-      war: { smoke: 3 },
+      war: { smoke: 0 },
       mist: { color: 0xdfe6e9, alpha: 0.1 },
       ridges: [
         { color: 0x95d5b2, factor: 0.1, height: 220, rough: 0.5 },
@@ -131,7 +131,7 @@ export const MAPS = {
     sky: {
       colors: [0x0b0203, 0x2b0a0a, 0x6a040f, 0x9d0208, 0xdc2f02],
       sun: null,
-      war: { smoke: 2, smokeColor: 0x1b1b1b },
+      war: { smoke: 0 },
       clouds: { count: 7, color: 0x7d7d7d }, // smoke drifting (darkened white)
       ridges: [
         { color: 0x370617, factor: 0.1, height: 260, rough: 1, spiky: true },
@@ -174,7 +174,7 @@ export const MAPS = {
     sky: {
       colors: [0x1b263b, 0x415a77, 0x8fa9bf, 0xc5d3df, 0x778da9], // colder, greyer
       sun: { color: 0xfffbe6, x: 0.2, y: 0.14, size: 0.8 },
-      war: { smoke: 2 },
+      war: { smoke: 0 },
       clouds: { count: 8, color: 0xf8f9fa },
       ridges: [
         { color: 0xc8d6e5, factor: 0.1, height: 280, rough: 1, spiky: true, snowCaps: true },
@@ -223,7 +223,7 @@ export const MAPS = {
     sky: {
       colors: [0x7f5539, 0xb08968, 0xddb892, 0xe6ccb2, 0x9c6644], // dusty haze
       sun: { color: 0xffe8a3, x: 0.75, y: 0.12, size: 1.2 },
-      war: { smoke: 3 },
+      war: { smoke: 0 },
       clouds: { count: 4, color: 0xfffaf0 },
       ridges: [
         { color: 0xe9c46a, factor: 0.1, height: 200, rough: 0.4 },
@@ -299,7 +299,7 @@ export const MAPS = {
     },
     sky: {
       colors: [0x03071e, 0x0b132b, 0x1c2541, 0x3a506b, 0x1c2541],
-      war: { smoke: 2, smokeColor: 0x2b2d42 },
+      war: { smoke: 0 },
       moon: { color: 0xf1faee, x: 0.7, y: 0.16 },
       clouds: { count: 6, color: 0x5c677d },
       ridges: [
@@ -334,7 +334,7 @@ export const MAPS = {
     },
     sky: {
       colors: [0x355070, 0x6d597a, 0xb56576, 0xeaac8b, 0xffe5d9],
-      war: { smoke: 2 },
+      war: { smoke: 0 },
       sun: { color: 0xffd6a5, x: 0.25, y: 0.3, size: 1.3 },
       clouds: { count: 9, color: 0xffe5d9 },
       ridges: [
@@ -377,7 +377,7 @@ export const MAPS = {
     },
     sky: {
       colors: [0x3d405b, 0x6b705c, 0xa5a58d, 0xb7b7a4, 0x6b705c],
-      war: { smoke: 4, smokeColor: 0x2b2b2b },
+      war: { smoke: 0 },
       sun: { color: 0xe9edc9, x: 0.7, y: 0.18, size: 0.8 },
       clouds: { count: 8, color: 0x8a8d7a },
       ridges: [
@@ -412,7 +412,7 @@ export const MAPS = {
       colors: [0x1d2d44, 0x3e5c76, 0x748cab, 0xa9b4c2, 0xd9dde3], // a stormy sky
       sun: { color: 0xe9ecef, x: 0.75, y: 0.2, size: 0.8 },
       clouds: { count: 14, color: 0xc9ced6 },
-      war: { smoke: 2 },
+      war: { smoke: 0 },
       mist: { color: 0xe9ecef, alpha: 0.12 },
       birds: true,
       horizonY: 1600,
@@ -448,7 +448,7 @@ export const MAPS = {
       colors: [0x5c6b7a, 0x7d8c99, 0x9fb3c8, 0xc2ccd4, 0xd8d2c0], // overcast, a dusty horizon
       sun: { color: 0xf1ede0, x: 0.8, y: 0.2, size: 0.7 },
       clouds: { count: 10, color: 0xdde3e8 },
-      war: { smoke: 3 },
+      war: { smoke: 0 },
       ridges: [
         { color: 0x7a8577, factor: 0.1, height: 180, rough: 0.5 },
         { color: 0x5e6b52, factor: 0.22, height: 130, rough: 0.8, trees: true },

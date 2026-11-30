@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { DECOR } from '../data/hazards.js';
 import Cloud from '../entities/Cloud.js';
 import { groundBelow } from './Terrain.js';
+import { canopy, trunk, seeded } from '../ui/Foliage.js';
 
 // Everything behind the action (looks only, no physics), from map.sky in
 // maps.js and the Tiled "decor" layer:
@@ -56,10 +57,14 @@ export default class BackdropSystem {
 
     // Ground decor, all drawn once into two layers: behind the characters
     // (trees, spires, chains...) and in front of their feet (small rocks).
+    // Painted detail on props and hills (0.37): every map, unless sky.detailed is false.
+    this.detailed = map.sky?.detailed !== false;
     this.back = scene.add.graphics().setDepth(-6);
     this.front = scene.add.graphics().setDepth(33);
     const decor = tilemap.getObjectLayer('decor')?.objects ?? [];
-    for (const o of decor) {
+    this.bakedKeys = [];
+    scene.events.once('shutdown', () => this.bakedKeys.forEach((k) => scene.textures.exists(k) && scene.textures.remove(k)));
+    const drawOne = (o) => {
       if (o.name === 'tree') this.drawTree(o.x, o.y);
       else if (o.name === 'bigtree') this.drawBigTree(o);
       else if (o.name === 'spire') this.drawSpire(o.x, o.y);
@@ -130,6 +135,11 @@ export default class BackdropSystem {
       else if (o.name === 'range') this.drawRange(o);
       else if (o.name === 'helipad') this.drawHelipad(o.x, o.y);
       else if (o.name === 'floodlight') this.drawFloodlight(o.x, o.y);
+    };
+    for (const o of decor) {
+      const bake = this.beginBake(o);
+      drawOne(o);
+      if (bake) this.endBake(bake);
     }
     if (this.critters.length) this.critterGfx = scene.add.graphics().setDepth(3);
     if (map.key === 'forest') this.drawGrass(groundLayer);
@@ -248,6 +258,24 @@ export default class BackdropSystem {
       ctx.lineTo(w, h);
       ctx.closePath();
       ctx.fill();
+      if (this.detailed) {
+        // Soft painted shading (lit tops, deeper bases) and a light grain.
+        ctx.globalCompositeOperation = 'source-atop';
+        const shadeGrad = ctx.createLinearGradient(0, 0, 0, r.height);
+        shadeGrad.addColorStop(0, 'rgba(255,255,255,0.12)');
+        shadeGrad.addColorStop(0.4, 'rgba(0,0,0,0)');
+        shadeGrad.addColorStop(1, 'rgba(0,0,0,0.2)');
+        ctx.fillStyle = shadeGrad;
+        ctx.fillRect(0, 0, w, h);
+        const rnd = mulberry(500 + i * 31 + this.key.length);
+        for (let n = 0; n < (w * r.height) / 1100; n++) {
+          ctx.fillStyle = rnd() < 0.55 ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.05)';
+          ctx.beginPath();
+          ctx.ellipse(rnd() * w, rnd() * r.height, 3 + rnd() * 9, 2 + rnd() * 4, rnd() * Math.PI, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalCompositeOperation = 'source-over';
+      }
       // Pine trees along the near ridge.
       // Snow on the peaks: white wherever the ridge is high.
       if (r.snowCaps) {
@@ -268,6 +296,24 @@ export default class BackdropSystem {
           ctx.lineTo(x, y - th);
           ctx.lineTo(x + th / 3, y + 4);
           ctx.fill();
+          if (this.detailed) {
+            // Two-tone: the lit left half, and a couple of branch tiers.
+            ctx.fillStyle = css(darken(r.color, 0.86));
+            ctx.beginPath();
+            ctx.moveTo(x - th / 3, y + 4);
+            ctx.lineTo(x, y - th);
+            ctx.lineTo(x, y + 4);
+            ctx.fill();
+            ctx.strokeStyle = css(darken(r.color, 0.6));
+            ctx.lineWidth = 1;
+            for (const t of [0.35, 0.65]) {
+              ctx.beginPath();
+              ctx.moveTo(x - (th / 3) * t, y - th * (1 - t) + 2);
+              ctx.lineTo(x + (th / 3) * t, y - th * (1 - t) + 4);
+              ctx.stroke();
+            }
+            ctx.fillStyle = css(darken(r.color, 0.7));
+          }
         }
       }
       // Fade out at the bottom so the air under the map stays sky.
@@ -373,6 +419,12 @@ export default class BackdropSystem {
   drawTree(x, y) {
     const g = this.back;
     const h = Phaser.Math.Between(90, 140);
+    if (this.detailed) {
+      // Painted: a tapered trunk with bark and branches, a layered canopy.
+      trunk(g, x, y, h * 0.62, 12, x);
+      canopy(g, x, y - h * 0.62 - h * 0.18, 30 + h * 0.05, h * 0.26, 15, undefined, x);
+      return;
+    }
     g.fillStyle(0x6f4518, 1).fillRect(x - 5, y - h * 0.55, 10, h * 0.55);
     g.fillStyle(0x582f0e, 1).fillRect(x + 1, y - h * 0.55, 4, h * 0.55);
     const greens = [0x1b4332, 0x2d6a4f, 0x40916c, 0x52b788];
@@ -387,6 +439,24 @@ export default class BackdropSystem {
     const g = this.back;
     const h = Phaser.Math.Between(70, 150);
     const w = Phaser.Math.Between(16, 26);
+    if (this.detailed) {
+      // Basalt: a lit left face, a dark right face, ledges, a glowing crack, rubble.
+      const tip = x + Phaser.Math.Between(-6, 6);
+      g.fillStyle(0x1a0a0a, 1).fillTriangle(x - w, y, x + w, y, tip, y - h);
+      g.fillStyle(0x3a1c18, 1).fillTriangle(x - w, y, x - w * 0.1, y, tip, y - h);
+      g.fillStyle(0x56291f, 0.8).fillTriangle(x - w * 0.85, y - 4, x - w * 0.45, y - 4, tip - 1, y - h + 6);
+      g.lineStyle(1.5, 0x0d0505, 0.9);
+      for (const t of [0.3, 0.55, 0.75]) g.lineBetween(x - w * (1 - t), y - h * t, x + w * (1 - t) * 0.6, y - h * t + 4);
+      g.lineStyle(3, 0xff7b00, 0.35);
+      g.beginPath(); g.moveTo(x - 2, y - 4); g.lineTo(x + 3, y - h * 0.35); g.lineTo(x - 1, y - h * 0.6); g.strokePath();
+      g.lineStyle(1.5, 0xffb703, 0.9);
+      g.beginPath(); g.moveTo(x - 2, y - 4); g.lineTo(x + 3, y - h * 0.35); g.lineTo(x - 1, y - h * 0.6); g.strokePath();
+      for (const [dx, r] of [[-w - 4, 5], [w + 3, 4], [w - 6, 3]]) {
+        g.fillStyle(0x1a0a0a, 1).fillEllipse(x + dx, y - r * 0.5, r * 2.4, r * 1.4);
+        g.fillStyle(0x3a1c18, 1).fillEllipse(x + dx - 1, y - r * 0.7, r * 1.4, r * 0.7);
+      }
+      return;
+    }
     g.fillStyle(0x1a0a0a, 1);
     g.fillTriangle(x - w, y, x + w, y, x + Phaser.Math.Between(-6, 6), y - h);
     g.lineStyle(2, 0xff7b00, 0.7);
@@ -401,6 +471,13 @@ export default class BackdropSystem {
   drawBigTree(o) {
     const g = this.back;
     const x = o.x + o.width / 2;
+    if (this.detailed) {
+      trunk(g, x, o.y + o.height, o.height + 30, 22, x);
+      g.fillStyle(0x582f0e, 1);
+      for (let k = 0; k < 6; k++) g.fillRect(x - 11 - 7, o.y + 30 + k * 40, 7, 3); // ladder rungs
+      canopy(g, x, o.y - 48, 104, 52, 26, undefined, x);
+      return;
+    }
     g.fillStyle(0x6f4518, 1).fillRect(x - 9, o.y, 18, o.height);
     g.fillStyle(0x582f0e, 1).fillRect(x + 2, o.y, 7, o.height);
     for (let k = 0; k < 6; k++) g.fillRect(x - 9 - 6, o.y + 30 + k * 40, 6, 3); // ladder rungs
@@ -417,6 +494,20 @@ export default class BackdropSystem {
     const hell = this.key === 'hell';
     const base = hell ? 0x3d2b2b : 0x8d99ae;
     const r = Phaser.Math.Between(7, 13);
+    if (this.detailed && !hell) {
+      // Painted: a ground shadow, a shaded body, a lit facet, a crack, moss on top.
+      const rnd = seeded(x + y);
+      g.fillStyle(0x000000, 0.18).fillEllipse(x + 2, y - 1, r * 2.6, r * 0.7);
+      g.fillStyle(darken(base, 0.62), 1).fillEllipse(x, y - r * 0.5, r * 2.2, r * 1.35);
+      g.fillStyle(base, 1).fillEllipse(x - r * 0.15, y - r * 0.62, r * 1.85, r * 1.05);
+      g.fillStyle(darken(base, 0.82), 1).fillEllipse(x + r * 0.45, y - r * 0.45, r * 1.0, r * 0.8);
+      g.fillStyle(0xffffff, 0.3).fillEllipse(x - r * 0.45, y - r * 0.9, r * 0.8, r * 0.38);
+      g.lineStyle(1.2, darken(base, 0.5), 0.8).lineBetween(x - r * 0.1, y - r * 1.05, x + r * 0.15, y - r * 0.55).lineBetween(x + r * 0.15, y - r * 0.55, x + r * 0.05, y - r * 0.2);
+      if (MOSSY.has(this.key)) for (let i = 0; i < 4; i++) g.fillStyle(i % 2 ? 0x52b788 : 0x40916c, 0.9).fillEllipse(x - r * 0.6 + rnd() * r * 1.1, y - r * 1.08 + rnd() * 3, 4 + rnd() * 3, 2.5);
+      g.fillStyle(darken(base, 0.75), 1).fillEllipse(x + r * 1.35, y - 3, r * 0.85, r * 0.55);
+      g.fillStyle(0xffffff, 0.22).fillEllipse(x + r * 1.2, y - 4.5, r * 0.35, r * 0.18);
+      return;
+    }
     g.fillStyle(darken(base, 0.7), 1).fillEllipse(x, y - r * 0.45, r * 2.2, r * 1.3);
     g.fillStyle(base, 1).fillEllipse(x - 2, y - r * 0.6, r * 1.8, r * 1.0);
     g.fillStyle(0xffffff, hell ? 0.08 : 0.25).fillEllipse(x - r * 0.4, y - r * 0.85, r * 0.7, r * 0.35);
@@ -426,6 +517,21 @@ export default class BackdropSystem {
 
   drawMushroom(x, y) {
     const g = this.back;
+    if (this.detailed) {
+      // Painted: shaded stems, a darker underside, a lit cap with uneven spots, grass at the foot.
+      for (const [dx, s] of [[0, 1], [9, 0.7], [-7, 0.5]]) {
+        const cx = x + dx;
+        g.fillStyle(0xd9d2c3, 1).fillRect(cx - 2.2 * s, y - 9 * s, 4.4 * s, 9 * s);
+        g.fillStyle(0xf8f4ea, 1).fillRect(cx - 2.2 * s, y - 9 * s, 2 * s, 9 * s);
+        g.fillStyle(0x9d0208, 1).fillEllipse(cx, y - 9.5 * s, 15 * s, 8.5 * s);
+        g.fillStyle(0xe63946, 1).fillEllipse(cx - 0.6 * s, y - 10.6 * s, 13.5 * s, 7 * s);
+        g.fillStyle(0xff8fa3, 0.8).fillEllipse(cx - 2.6 * s, y - 12.3 * s, 5 * s, 2.2 * s);
+        g.fillStyle(0xfff1e6, 1).fillCircle(cx - 3.2 * s, y - 10.6 * s, 1.4 * s).fillCircle(cx + 2.6 * s, y - 11.4 * s, 1.1 * s).fillCircle(cx + 0.4 * s, y - 9 * s, 0.9 * s);
+      }
+      g.lineStyle(1.5, 0x40916c, 1);
+      for (let k = -2; k <= 2; k++) g.lineBetween(x + k * 4, y, x + k * 4 + (k % 2), y - 5);
+      return;
+    }
     for (const [dx, s] of [[0, 1], [9, 0.7]]) {
       g.fillStyle(0xf1faee, 1).fillRect(x + dx - 2 * s, y - 9 * s, 4 * s, 9 * s);
       g.fillStyle(0xe63946, 1).fillEllipse(x + dx, y - 10 * s, 14 * s, 8 * s);
@@ -436,6 +542,27 @@ export default class BackdropSystem {
   // Hell: an old skull and bones (cartoon) lying about.
   drawBones(x, y) {
     const g = this.back;
+    if (this.detailed) {
+      // A shaded skull with a jaw and cheekbones, knobbly bones, a ground shadow.
+      g.fillStyle(0x000000, 0.2).fillEllipse(x + 2, y, 54, 5);
+      const bone = (x1, y1, x2, y2) => {
+        g.lineStyle(3.2, 0xc9c3b6, 1).lineBetween(x1, y1, x2, y2);
+        g.lineStyle(1.2, 0xffffff, 0.8).lineBetween(x1, y1 - 1, x2, y2 - 1);
+        for (const [px, py] of [[x1, y1], [x2, y2]]) {
+          g.fillStyle(0xd8d2c6, 1).fillCircle(px, py - 1.2, 2.3).fillCircle(px, py + 1.2, 2.3);
+        }
+      };
+      bone(x + 10, y - 2, x + 26, y - 5);
+      bone(x - 10, y - 1, x - 22, y - 4);
+      g.fillStyle(0xb8b2a6, 1).fillCircle(x + 0.8, y - 6.5, 7.2);
+      g.fillStyle(0xe9e4d8, 1).fillCircle(x - 0.4, y - 7.2, 6.4);
+      g.fillStyle(0xffffff, 0.7).fillEllipse(x - 3, y - 10.5, 4, 2);
+      g.fillStyle(0xcfc9bc, 1).fillRect(x - 3.8, y - 3, 7.6, 3.6);
+      g.lineStyle(0.8, 0x6c675e, 1).lineBetween(x - 2, y - 2.6, x - 2, y + 0.4).lineBetween(x, y - 2.6, x, y + 0.4).lineBetween(x + 2, y - 2.6, x + 2, y + 0.4);
+      g.fillStyle(0x1a0505, 1).fillEllipse(x - 2.6, y - 7.6, 3.6, 3.2).fillEllipse(x + 2.6, y - 7.6, 3.6, 3.2);
+      g.fillStyle(0x1a0505, 1).fillTriangle(x - 0.8, y - 4.2, x + 0.8, y - 4.2, x, y - 5.8);
+      return;
+    }
     g.fillStyle(0xe9ecef, 1);
     g.fillCircle(x, y - 7, 7).fillRect(x - 4, y - 3, 8, 4);
     g.fillStyle(0x1a0505, 1).fillCircle(x - 2.5, y - 8, 1.8).fillCircle(x + 2.5, y - 8, 1.8);
@@ -693,6 +820,24 @@ export default class BackdropSystem {
   drawPillar(o) {
     const g = this.back;
     const color = this.palette.rock ?? 0x8a4b2a;
+    if (this.detailed) {
+      // A ruined concrete pillar: block courses, a shaded side, cracks, a broken top with rebar.
+      g.fillStyle(color, 0.3).fillRect(o.x, o.y + 6, o.width, o.height - 6);
+      g.fillStyle(color, 0.3).fillTriangle(o.x, o.y + 6, o.x + o.width * 0.4, o.y, o.x + o.width * 0.75, o.y + 6);
+      g.fillStyle(0x000000, 0.18).fillRect(o.x + o.width - 8, o.y + 4, 8, o.height - 4);
+      g.fillStyle(0xffffff, 0.08).fillRect(o.x, o.y + 6, 4, o.height - 6);
+      g.lineStyle(1, 0xffffff, 0.12);
+      for (let y = o.y + 18; y < o.y + o.height; y += 12) g.lineBetween(o.x, y, o.x + o.width - 8, y);
+      g.lineStyle(1.2, 0x000000, 0.25);
+      const rnd = seeded(o.x);
+      for (let k = 0; k < 2; k++) {
+        const cx = o.x + 4 + rnd() * (o.width - 14);
+        const cy = o.y + 20 + rnd() * (o.height - 40);
+        g.lineBetween(cx, cy, cx + 4, cy + 9).lineBetween(cx + 4, cy + 9, cx + 1, cy + 17);
+      }
+      g.lineStyle(1.5, 0x6b4f2e, 0.5).lineBetween(o.x + o.width * 0.3, o.y + 2, o.x + o.width * 0.25, o.y - 8).lineBetween(o.x + o.width * 0.6, o.y + 4, o.x + o.width * 0.68, o.y - 5);
+      return;
+    }
     g.fillStyle(color, 0.3).fillRect(o.x, o.y, o.width, o.height);
     g.fillStyle(0x000000, 0.15).fillRect(o.x + o.width - 8, o.y, 8, o.height);
     g.lineStyle(1, 0xffffff, 0.15);
@@ -919,8 +1064,9 @@ export default class BackdropSystem {
 
   // ---- War zone (every map but the enclosed ones) ----
 
-  // Smoke columns rising far off and flashes of distant fighting on the
-  // horizon (now and then a faint rumble).
+  // Flashes of distant fighting on the horizon (now and then a faint rumble).
+  // Smoke columns far off (war.smoke) are off on every map since 0.35.1: the
+  // big soft blobs read as smudges behind the fight. Wreck smoke stays.
   makeWar() {
     const scene = this.scene;
     const war = this.sky.war;
@@ -976,6 +1122,46 @@ export default class BackdropSystem {
 
   // War props are scenery you walk through, so like every walk-through
   // thing they're drawn see-through (one shared half-transparent layer).
+  // ---- Baking painted props (0.37) ----
+  // A painted prop is hundreds of small shapes; a Graphics object redraws
+  // every shape every frame. So each detailed prop is drawn once into its own
+  // small picture when the map loads, and that picture is shown instead.
+  // beginBake points this.back / this.front / the war layer at temporary
+  // Graphics (shifted so the prop's box starts at 0, 0) while it draws.
+  beginBake(o) {
+    const box = this.detailed && BAKE_BOX[o.name];
+    if (!box) return null;
+    const [half, up, down] = box;
+    const left = Math.floor(o.x - half);
+    const top = Math.floor(o.y - up);
+    const W = Math.ceil((o.width || 0) + half * 2);
+    const H = Math.ceil((o.height || 0) + up + down);
+    const make = () => this.scene.make.graphics({}, false).translateCanvas(-left, -top);
+    const real = { back: this.back, front: this.front, war: this.warBack };
+    const temps = { back: make(), front: make(), war: make() };
+    const empty = temps.back.commandBuffer.length; // (a fresh Graphics already holds its default styles and the shift)
+    this.back = temps.back;
+    this.front = temps.front;
+    this.warBack = temps.war;
+    return { left, top, W, H, real, temps, empty };
+  }
+
+  endBake(b) {
+    this.back = b.real.back;
+    this.front = b.real.front;
+    this.warBack = b.real.war;
+    const look = { back: [-6, 1], front: [33, 1], war: [-6, 0.5] }; // depth, alpha of the layer it stands in for
+    for (const [k, t] of Object.entries(b.temps)) {
+      if (t.commandBuffer.length > b.empty) { // only layers the prop drew on
+        const key = `prop-${this.key}-${BakeCount.n++}`;
+        t.generateTexture(key, b.W, b.H);
+        this.bakedKeys.push(key);
+        this.scene.add.image(b.left, b.top, key).setOrigin(0, 0).setDepth(look[k][0]).setAlpha(look[k][1]);
+      }
+      t.destroy();
+    }
+  }
+
   warLayer() {
     this.warBack ??= this.scene.add.graphics().setDepth(-6).setAlpha(0.5);
     return this.warBack;
@@ -1012,6 +1198,23 @@ export default class BackdropSystem {
   drawSandbags(x, y) {
     const g = this.warLayer(); // walk-through props: see-through
     const colors = [0xa68a64, 0x936639, 0xb6ad90];
+    if (this.detailed) {
+      // Bags with a lit top, a shaded bottom, a stitched seam and a tied end.
+      g.fillStyle(0x000000, 0.2).fillEllipse(x - 2, y, 108, 6);
+      for (let row = 0; row < 2; row++) {
+        for (let k = 0; k < 4 - row; k++) {
+          const bx = x - 48 + row * 12 + k * 26 + 12;
+          const by = y - 9 - row * 15;
+          const c = colors[(k + row) % 3];
+          g.fillStyle(darken(c, 0.7), 1).fillEllipse(bx + 1, by + 1.5, 28, 16);
+          g.fillStyle(c, 1).fillEllipse(bx, by, 27, 14.5);
+          g.fillStyle(0xffffff, 0.18).fillEllipse(bx - 3, by - 3.5, 16, 5);
+          g.lineStyle(0.8, darken(c, 0.55), 0.9).lineBetween(bx - 9, by + 1, bx + 9, by + 1);
+          g.fillStyle(darken(c, 0.6), 1).fillEllipse(bx + 12.5, by, 4, 6);
+        }
+      }
+      return;
+    }
     for (let row = 0; row < 2; row++) {
       for (let k = 0; k < 4 - row; k++) {
         const bx = x - 48 + row * 12 + k * 26;
@@ -1065,6 +1268,26 @@ export default class BackdropSystem {
   // Stacked green supply crates with stencils.
   drawSupplyCrates(x, y) {
     const g = this.warLayer(); // walk-through props: see-through
+    if (this.detailed) {
+      // Military crates: a lit top face, a shaded side, planks, metal corners, a stencil mark.
+      const crate = (cx, cy, w) => {
+        const d = w * 0.22;
+        g.fillStyle(0x6b8f4e, 1).fillPoints([{ x: cx - w / 2, y: cy - w }, { x: cx - w / 2 + d, y: cy - w - d * 0.6 }, { x: cx + w / 2 + d, y: cy - w - d * 0.6 }, { x: cx + w / 2, y: cy - w }], true);
+        g.fillStyle(0x2d4021, 1).fillPoints([{ x: cx + w / 2, y: cy - w }, { x: cx + w / 2 + d, y: cy - w - d * 0.6 }, { x: cx + w / 2 + d, y: cy - d * 0.6 }, { x: cx + w / 2, y: cy }], true);
+        g.fillStyle(0x4f6d3a, 1).fillRect(cx - w / 2, cy - w, w, w);
+        g.lineStyle(1, 0x3a5229, 0.9);
+        for (let k = 1; k < 3; k++) g.lineBetween(cx - w / 2, cy - w + (w * k) / 3, cx + w / 2, cy - w + (w * k) / 3);
+        g.lineStyle(2, 0x2d4021, 1).strokeRect(cx - w / 2, cy - w, w, w);
+        g.fillStyle(0x8d99ae, 1);
+        for (const [px, py] of [[cx - w / 2, cy - w], [cx + w / 2 - 4, cy - w], [cx - w / 2, cy - 4], [cx + w / 2 - 4, cy - 4]]) g.fillRect(px, py, 4, 4);
+        g.fillStyle(0xe9edc9, 0.85).fillRect(cx - 7, cy - w * 0.62, 14, 3).fillRect(cx - 1.5, cy - w * 0.62 - 5, 3, 13);
+      };
+      g.fillStyle(0x000000, 0.2).fillEllipse(x + 4, y, 86, 6);
+      crate(x - 18, y, 34);
+      crate(x + 18, y, 30);
+      crate(x - 6, y - 34, 28);
+      return;
+    }
     const crate = (cx, cy, w) => {
       g.fillStyle(0x4f6d3a, 1).fillRect(cx - w / 2, cy - w, w, w);
       g.lineStyle(2, 0x2d4021, 1).strokeRect(cx - w / 2, cy - w, w, w).lineBetween(cx - w / 2, cy - w, cx + w / 2, cy);
@@ -1078,6 +1301,18 @@ export default class BackdropSystem {
   // Steel anti-tank hedgehogs.
   drawHedgehog(x, y) {
     const g = this.warLayer(); // walk-through props: see-through
+    if (this.detailed) {
+      // Welded steel beams with a lit edge, rivets and rust.
+      g.fillStyle(0x000000, 0.2).fillEllipse(x, y, 58, 5);
+      const beam = (x1, y1, x2, y2) => {
+        g.lineStyle(6, 0x343a40, 1).lineBetween(x1, y1, x2, y2);
+        g.lineStyle(2, 0x868e96, 1).lineBetween(x1 - 1.5, y1 - 1, x2 - 1.5, y2 - 1);
+      };
+      beam(x - 22, y, x + 18, y - 40); beam(x + 22, y, x - 18, y - 40); beam(x - 26, y - 14, x + 26, y - 22);
+      g.lineStyle(2.5, 0x8a4b2a, 0.55).lineBetween(x - 16, y - 6, x - 6, y - 16).lineBetween(x + 10, y - 24, x + 16, y - 30);
+      g.fillStyle(0xadb5bd, 1).fillCircle(x, y - 19, 1.6).fillCircle(x - 10, y - 15, 1.2).fillCircle(x + 9, y - 21, 1.2);
+      return;
+    }
     g.lineStyle(5, 0x495057, 1);
     g.lineBetween(x - 22, y, x + 18, y - 40).lineBetween(x + 22, y, x - 18, y - 40).lineBetween(x - 26, y - 14, x + 26, y - 22);
     g.lineStyle(2, 0x6b4f2e, 0.7).lineBetween(x - 20, y - 2, x + 14, y - 36);
@@ -1086,6 +1321,17 @@ export default class BackdropSystem {
   // A tree burnt black, a few embers.
   drawBurntTree(x, y) {
     const g = this.warLayer(); // walk-through props: see-through
+    if (this.detailed) {
+      // Painted: a charred, tapered trunk with a lit edge, glowing cracks,
+      // snapped branches, and ash at its foot.
+      trunk(g, x, y, 100, 13, x + 3, { light: 0x3a3a40, dark: 0x0d0d10, base: 0x1b1b1f });
+      g.lineStyle(4, 0x1b1b1f, 1).lineBetween(x + 1, y - 64, x - 24, y - 86).lineBetween(x + 2, y - 76, x + 26, y - 95).lineBetween(x - 12, y - 74, x - 18, y - 92);
+      g.lineStyle(1.4, 0xff7b00, 0.75).lineBetween(x - 1, y - 30, x + 1, y - 46).lineBetween(x + 2, y - 58, x, y - 70);
+      g.fillStyle(0xffb703, 0.85).fillCircle(x + 1, y - 40, 1.8).fillCircle(x - 2, y - 66, 1.4);
+      g.fillStyle(0x6c757d, 0.55).fillEllipse(x, y - 1, 34, 6);
+      g.fillStyle(0x343a40, 0.6).fillEllipse(x - 6, y - 2, 12, 4);
+      return;
+    }
     g.lineStyle(9, 0x1b1b1f, 1).lineBetween(x, y, x + 3, y - 96);
     g.lineStyle(4, 0x1b1b1f, 1).lineBetween(x + 2, y - 60, x - 26, y - 84).lineBetween(x + 3, y - 74, x + 28, y - 94).lineBetween(x - 14, y - 72, x - 20, y - 92);
     g.fillStyle(0xff7b00, 0.8).fillCircle(x + 1, y - 40, 2).fillCircle(x - 3, y - 70, 1.5);
@@ -1111,6 +1357,22 @@ export default class BackdropSystem {
   // A shell crater: a scorched dip on the ground with thrown dirt.
   drawCrater(x, y) {
     const g = this.scene.add.graphics().setDepth(0); // on top of the ground, under characters
+    if (this.detailed) {
+      // Scorched ground fading out, a dark pit, a raised lit rim, shaded clods.
+      g.fillStyle(0x1b1b1f, 0.22).fillEllipse(x, y + 2, 120, 16);
+      g.fillStyle(0x1b1b1f, 0.4).fillEllipse(x, y + 2, 94, 12);
+      g.fillStyle(0x0d0d10, 0.6).fillEllipse(x, y + 2, 58, 7);
+      g.lineStyle(2, 0xffffff, 0.12);
+      g.beginPath(); g.arc(x, y + 6, 46, Math.PI * 1.08, Math.PI * 1.92); g.strokePath();
+      for (let k = 0; k < 8; k++) {
+        const cx = x + Phaser.Math.Between(-54, 54);
+        const cy = y - Phaser.Math.Between(0, 4);
+        const r = Phaser.Math.Between(2, 4);
+        g.fillStyle(0x3d3a36, 0.95).fillCircle(cx + 0.6, cy + 0.6, r);
+        g.fillStyle(0x6b5d4a, 1).fillCircle(cx - 0.4, cy - 0.4, r * 0.75);
+      }
+      return;
+    }
     g.fillStyle(0x1b1b1f, 0.45).fillEllipse(x, y + 2, 96, 12);
     g.fillStyle(0x3d3a36, 0.55).fillEllipse(x, y + 1, 60, 7);
     g.fillStyle(0x5e503f, 0.9);
@@ -1193,6 +1455,22 @@ export default class BackdropSystem {
   drawLamppost(x, y) {
     const g = this.back;
     const bent = (x * 7) % 3 === 0;
+    if (this.detailed) {
+      // A shaded pole on a plinth, a lit edge, a lamp head with dim cracked glass.
+      g.fillStyle(0x212529, 1).fillRect(x - 5, y - 6, 10, 6);
+      g.fillStyle(0x495057, 1).fillRect(x - 5, y - 6, 3, 6);
+      g.lineStyle(4, 0x343a40, 1).lineBetween(x, y - 6, x, y - 70);
+      g.lineStyle(1.2, 0x6c757d, 1).lineBetween(x - 1.3, y - 6, x - 1.3, y - 70);
+      g.lineStyle(4, 0x343a40, 1);
+      if (bent) g.lineBetween(x, y - 70, x + 22, y - 58);
+      else g.lineBetween(x, y - 70, x + 18, y - 74);
+      const hx = x + (bent ? 18 : 14);
+      const hy = y - (bent ? 60 : 77);
+      g.fillStyle(0x495057, 1).fillRect(hx, hy, 11, 5);
+      g.fillStyle(0xe9c46a, (x * 3) % 2 ? 0.55 : 0.15).fillRect(hx + 1.5, hy + 4, 8, 3);
+      g.lineStyle(0.8, 0x212529, 1).lineBetween(hx + 3, hy + 4, hx + 6, hy + 7);
+      return;
+    }
     g.lineStyle(4, 0x343a40, 1).lineBetween(x, y, x, y - 70);
     if (bent) g.lineBetween(x, y - 70, x + 22, y - 58);
     else g.lineBetween(x, y - 70, x + 18, y - 74);
@@ -1315,6 +1593,20 @@ export default class BackdropSystem {
   // A stone coffin in a burial niche, lid on.
   drawCoffin(x, y) {
     const g = this.back;
+    if (this.detailed) {
+      // The classic six-sided coffin lying down: planks, a lit lid edge, brass handles, a carved cross.
+      const pts = [{ x: x - 32, y: y - 9 }, { x: x - 20, y: y - 24 }, { x: x + 30, y: y - 20 }, { x: x + 34, y: y - 9 }, { x: x + 30, y: y }, { x: x - 20, y: y }];
+      g.fillStyle(0x000000, 0.25).fillEllipse(x + 2, y + 1, 72, 6);
+      g.fillStyle(0x3b352f, 1).fillPoints(pts, true);
+      g.fillStyle(0x5e5850, 1).fillPoints([{ x: x - 32, y: y - 9 }, { x: x - 20, y: y - 24 }, { x: x + 30, y: y - 20 }, { x: x + 34, y: y - 9 }], true);
+      g.fillStyle(0x8a8278, 0.6).fillPoints([{ x: x - 30, y: y - 10 }, { x: x - 20, y: y - 22 }, { x: x + 28, y: y - 18.5 }, { x: x + 26, y: y - 16.5 }, { x: x - 19, y: y - 20 }], true);
+      g.lineStyle(1, 0x2b2622, 0.9).lineBetween(x - 31, y - 4.5, x + 32, y - 4.5);
+      g.lineStyle(1.5, 0x2b2622, 1);
+      g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.closePath(); g.strokePath();
+      for (const hx of [-12, 8]) { g.fillStyle(0xb08d57, 1).fillRect(x + hx, y - 7, 8, 2.4); g.fillStyle(0xe0c48f, 1).fillRect(x + hx, y - 7, 8, 0.8); }
+      g.lineStyle(2, 0xa29a8e, 0.9).lineBetween(x - 2, y - 19, x + 10, y - 18).lineBetween(x + 3, y - 22.5, x + 4, y - 14.5);
+      return;
+    }
     g.fillStyle(0x4a4540, 1).fillRect(x - 30, y - 22, 60, 22);
     g.fillStyle(0x5e5850, 1).fillRect(x - 33, y - 26, 66, 6);
     g.lineStyle(2, 0x2b2622, 1).strokeRect(x - 30, y - 22, 60, 22);
@@ -1384,6 +1676,18 @@ export default class BackdropSystem {
 
   drawDeadTree(x, y) {
     const g = this.back;
+    if (this.detailed) {
+      // A grey-black tapered trunk with bark, forked bare branches lit on one edge.
+      trunk(g, x, y, 92, 12, x + 11, { light: 0x4a4a52, dark: 0x0d0d10, base: 0x1b1b1f });
+      const limb = (x1, y1, x2, y2, w) => {
+        g.lineStyle(w, 0x1b1b1f, 1).lineBetween(x1, y1, x2, y2);
+        g.lineStyle(Math.max(1, w * 0.3), 0x55555e, 0.8).lineBetween(x1 - w * 0.25, y1, x2 - w * 0.25, y2);
+      };
+      limb(x - 3, y - 55, x - 34, y - 88, 5); limb(x - 2, y - 70, x + 30, y - 104, 5); limb(x - 4, y - 88, x - 12, y - 122, 4);
+      limb(x - 24, y - 78, x - 40, y - 74, 3); limb(x + 18, y - 92, x + 34, y - 88, 3); limb(x - 9, y - 110, x + 4, y - 124, 2.5);
+      limb(x - 34, y - 88, x - 42, y - 100, 2); limb(x + 30, y - 104, x + 38, y - 116, 2); limb(x - 12, y - 122, x - 20, y - 130, 1.6);
+      return;
+    }
     g.lineStyle(9, 0x1b1b1f, 1).lineBetween(x, y, x - 4, y - 90);
     g.lineStyle(5, 0x1b1b1f, 1).lineBetween(x - 3, y - 55, x - 34, y - 88).lineBetween(x - 2, y - 70, x + 30, y - 104).lineBetween(x - 4, y - 88, x - 12, y - 122);
     g.lineStyle(3, 0x1b1b1f, 1).lineBetween(x - 24, y - 78, x - 40, y - 74).lineBetween(x + 18, y - 92, x + 34, y - 88).lineBetween(x - 9, y - 110, x + 4, y - 124);
@@ -1392,6 +1696,19 @@ export default class BackdropSystem {
   // A wooden grave cross.
   drawCross(x, y) {
     const g = this.back;
+    if (this.detailed) {
+      // A shaded grave mound with grass, a wooden cross with lit and shaded sides, grain and nails.
+      g.fillStyle(0x2a1d14, 1).fillEllipse(x, y + 1, 30, 9);
+      g.fillStyle(0x4a3424, 1).fillEllipse(x - 2, y - 1, 24, 6);
+      g.lineStyle(1.3, 0x6f7f3e, 1);
+      for (let k = -3; k <= 3; k++) g.lineBetween(x + k * 4, y + 2, x + k * 4 + (k % 2), y - 3);
+      g.fillStyle(0x5c4033, 1).fillRect(x - 3, y - 36, 6, 36).fillRect(x - 13, y - 27, 26, 5);
+      g.fillStyle(0x3d2b1f, 1).fillRect(x + 1, y - 36, 2, 36).fillRect(x - 13, y - 24, 26, 2);
+      g.fillStyle(0x7f5539, 1).fillRect(x - 3, y - 36, 1.5, 36).fillRect(x - 13, y - 27, 26, 1.2);
+      g.fillStyle(0x2b2622, 1).fillCircle(x, y - 24.5, 1);
+      g.lineStyle(0.8, 0x3d2b1f, 0.8).lineBetween(x - 1, y - 33, x - 1, y - 30).lineBetween(x - 9, y - 25.5, x - 5, y - 25.5);
+      return;
+    }
     g.fillStyle(0x5c4033, 1).fillRect(x - 3, y - 34, 6, 34).fillRect(x - 12, y - 26, 24, 5);
     g.fillStyle(0x3d2b1f, 1).fillEllipse(x, y, 26, 6); // the grave mound
   }
@@ -1877,6 +2194,24 @@ export default class BackdropSystem {
   drawPine(x, y) {
     const g = this.back;
     const h = Phaser.Math.Between(80, 130);
+    if (this.detailed) {
+      // Tiers lit on the left, shaded on the right, snow on each tier with a
+      // blue shadow under it, a shaded trunk.
+      g.fillStyle(0x582f0e, 1).fillRect(x - 4, y - 18, 8, 18);
+      g.fillStyle(0x3b1f08, 1).fillRect(x + 1, y - 18, 3, 18);
+      for (let k = 0; k < 4; k++) {
+        const ty = y - 14 - k * h * 0.22;
+        const tw = (4 - k) * 13;
+        const tip = ty - h * 0.36;
+        g.fillStyle(0x143326, 1).fillTriangle(x - tw, ty, x + tw, ty, x, tip);
+        g.fillStyle(0x2d6a4f, 1).fillTriangle(x - tw, ty, x, ty, x, tip);
+        g.fillStyle(0x40916c, 0.8).fillTriangle(x - tw * 0.7, ty - 2, x - tw * 0.2, ty - 2, x - tw * 0.1, tip + h * 0.08);
+        g.fillStyle(0xa9c6de, 0.9).fillTriangle(x - tw * 0.5, ty - h * 0.18, x + tw * 0.5, ty - h * 0.18, x, tip + 1);
+        g.fillStyle(0xffffff, 1).fillTriangle(x - tw * 0.45, ty - h * 0.2, x + tw * 0.4, ty - h * 0.2, x, tip);
+        g.fillStyle(0xffffff, 0.9).fillEllipse(x - tw * 0.6, ty - 2, tw * 0.5, 4);
+      }
+      return;
+    }
     g.fillStyle(0x582f0e, 1).fillRect(x - 4, y - 18, 8, 18);
     for (let k = 0; k < 4; k++) {
       const ty = y - 14 - k * h * 0.22;
@@ -1892,6 +2227,36 @@ export default class BackdropSystem {
     const g = this.back;
     const h = Phaser.Math.Between(110, 150);
     const lean = Phaser.Math.Between(-20, 20);
+    if (this.detailed) {
+      // A ringed trunk curving up, feathered fronds with midribs, coconuts.
+      const pt = (t) => ({ x: x + lean * t * t, y: y - h * t });
+      for (let k = 0; k < 14; k++) {
+        const a = pt(k / 14);
+        const b = pt((k + 1) / 14);
+        const w = 10 - k * 0.35;
+        g.lineStyle(w, k % 2 ? 0x8d5a2b : 0xa47148, 1).lineBetween(a.x, a.y, b.x, b.y);
+        g.lineStyle(w * 0.35, 0x6f4518, 0.8).lineBetween(a.x + w * 0.25, a.y, b.x + w * 0.25, b.y);
+      }
+      const tx = x + lean;
+      const ty = y - h;
+      for (let k = 0; k < 8; k++) {
+        const a = -Math.PI / 2 + (k - 3.5) * 0.46;
+        const len = 58 + (k % 3) * 8;
+        const ex = tx + Math.cos(a) * len;
+        const ey = ty + Math.sin(a) * 32 + 26 + Math.abs(k - 3.5) * 4;
+        const mx = (tx + ex) / 2;
+        const my = Math.min(ty, ey) - 10;
+        g.fillStyle(0x1b4332, 1).fillTriangle(tx, ty - 3, mx, my + 6, ex, ey + 3);
+        g.fillStyle(k % 2 ? 0x2d6a4f : 0x40916c, 1).fillTriangle(tx, ty - 5, mx, my, ex, ey);
+        g.fillStyle(0x74c69d, 0.7).fillTriangle(tx, ty - 5, mx, my, (tx + mx) / 2, (ty + my) / 2 + 3);
+        g.lineStyle(1.2, 0x143326, 0.9).lineBetween(tx, ty - 2, mx, my + 3).lineBetween(mx, my + 3, ex, ey);
+      }
+      for (const [dx, dy] of [[-5, 4], [3, 6], [-1, 9]]) {
+        g.fillStyle(0x6f4518, 1).fillCircle(tx + dx, ty + dy, 5);
+        g.fillStyle(0xa47148, 1).fillCircle(tx + dx - 1.5, ty + dy - 1.5, 1.8);
+      }
+      return;
+    }
     g.lineStyle(9, 0x8d5a2b, 1);
     g.beginPath();
     g.moveTo(x, y);
@@ -1911,6 +2276,35 @@ export default class BackdropSystem {
   drawCactus(x, y) {
     const g = this.back;
     const green = 0x2d6a4f;
+    if (this.detailed) {
+      const rnd = seeded(x);
+      g.fillStyle(0xd4a373, 0.55).fillEllipse(x, y, 40, 7); // sand heaped at the foot
+      // one rounded column: body, lit left strip, shaded right strip, ribs, spines
+      const col = (cx, top, w, hgt) => {
+        g.fillStyle(green, 1).fillRoundedRect(cx - w / 2, top, w, hgt, w / 2);
+        g.fillStyle(0x1b4332, 1).fillRoundedRect(cx + w * 0.12, top + 2, w * 0.38, hgt - 2, { tl: 0, tr: w / 2, bl: 0, br: w / 2 });
+        g.fillStyle(0x52b788, 0.9).fillRoundedRect(cx - w / 2 + 2, top + 3, w * 0.22, hgt - 6, w * 0.11);
+        g.lineStyle(1, 0x1b4332, 0.8);
+        for (const k of [-0.18, 0.18]) g.lineBetween(cx + w * k, top + w * 0.4, cx + w * k, top + hgt - 2);
+        g.lineStyle(1, 0xf1faee, 0.9);
+        for (let yy = top + 5; yy < top + hgt - 3; yy += 6) {
+          g.lineBetween(cx - w / 2, yy, cx - w / 2 - 3, yy - 2);
+          g.lineBetween(cx + w / 2, yy + 3, cx + w / 2 + 3, yy + 1);
+        }
+      };
+      col(x, y - 56, 16, 56);
+      col(x - 17, y - 40, 10, 22);
+      g.fillStyle(green, 1).fillRect(x - 17, y - 24, 12, 8);
+      g.fillStyle(0x1b4332, 1).fillRect(x - 17, y - 18, 12, 2);
+      col(x + 17, y - 48, 10, 20);
+      g.fillStyle(green, 1).fillRect(x + 5, y - 32, 12, 8);
+      g.fillStyle(0x1b4332, 1).fillRect(x + 5, y - 26, 12, 2);
+      if (rnd() < 0.6) {
+        g.fillStyle(0xff4d6d, 1).fillCircle(x, y - 57, 3.2);
+        g.fillStyle(0xffb3c1, 1).fillCircle(x - 1, y - 58, 1.3);
+      }
+      return;
+    }
     g.fillStyle(green, 1);
     g.fillRoundedRect(x - 8, y - 54, 16, 54, 8);
     g.fillRoundedRect(x - 22, y - 38, 10, 22, 5);
@@ -1990,3 +2384,34 @@ const darken = (c, k) => {
   const col = Phaser.Display.Color.IntegerToColor(c);
   return Phaser.Display.Color.GetColor(col.red * k, col.green * k, col.blue * k);
 };
+
+// Lighter shades, and a small seeded random (so a map's details look the
+// same every time).
+const lighten = (c, k) => {
+  const r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+  return (Math.round(r + (255 - r) * k) << 16) | (Math.round(g + (255 - g) * k) << 8) | Math.round(b + (255 - b) * k);
+};
+function mulberry(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Maps where rocks get a little moss on top.
+const MOSSY = new Set(['forest', 'skyislands', 'monastery', 'camp']);
+
+// Baked props: the box around each one's anchor point (half width, px above,
+// px below; a Tiled rectangle's own size is added). Big enough for the
+// painted version, small enough to keep the pictures light.
+const BAKE_BOX = {
+  tree: [80, 175, 12], bigtree: [130, 175, 14], rock: [44, 40, 10], mushroom: [22, 22, 6],
+  cactus: [32, 66, 8], palm: [110, 200, 10], pine: [60, 140, 6], spire: [42, 158, 10],
+  deadtree: [54, 135, 10], cross: [22, 42, 8], bones: [34, 20, 6], coffin: [40, 30, 8],
+  sandbags: [62, 42, 8], supplycrates: [52, 72, 8], hedgehog: [34, 46, 6], burnttree: [42, 106, 10],
+  lamppost: [40, 84, 4],
+};
+const BakeCount = { n: 0 }; // keeps texture names unique across map loads

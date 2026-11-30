@@ -69,7 +69,7 @@ export default class ComicScene extends Phaser.Scene {
     makeButton(this, W - 52, H / 2, '▶', () => this.turn(1), { size: 24, once: false, sound: null }).setAlpha(this.page >= COMIC.pages.length - 1 ? 0.3 : 1).setDepth(50);
     makeButton(this, W - 90, 30, 'MENU', () => this.scene.start('Menu'), { keyLabel: 'Esc', size: 13, sound: 'ui-back' }).setDepth(50);
     const where = this.page < 0 ? 'COVER' : `PAGE ${this.page + 1} OF ${COMIC.pages.length}`;
-    this.add.text(W / 2, H - 14, `${where}   ·   ← / → to turn`, { fontFamily: FONT, fontSize: '12px', color: '#a49d95', stroke: '#000000', strokeThickness: 3 }).setOrigin(0.5, 1).setDepth(50);
+    this.add.text(W / 2, H - 14, `${where}   ·   ← / → to turn`, { fontFamily: FONT, fontSize: '16px', color: '#a49d95', stroke: '#000000', strokeThickness: 3 }).setOrigin(0.5, 1).setDepth(50);
   }
 
   drawCover() {

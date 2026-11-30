@@ -58,7 +58,7 @@ export const TRAINING = {
         ['sarge', 'Land on top of the watchtower. Fuel only refills on the ground.'],
         ['sarge', 'Down drops you faster.'],
       ],
-      keys: '↑   jetpack      ↑ + ← →   fly sideways      ↓   drop',
+      keys: '↑   jetpack      ↑ + ← →   fly sideways      let go   glide down      ↓   dive',
       good: ['sarge', 'Nice landing. Come down. Keseki takes it from here.'],
     },
     {

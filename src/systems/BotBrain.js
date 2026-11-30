@@ -1,3 +1,4 @@
+import { FIRST_FIGHT } from '../data/modes.js';
 import Phaser from 'phaser';
 import { hasLineOfSight } from './LineOfSight.js';
 import { isSolid, groundBelow, nearestGroundX, groundAhead } from './Terrain.js';
@@ -141,7 +142,13 @@ export default class BotBrain {
       return;
     }
 
-    const { min, max } = bot.gear.range;
+    let { min, max } = bot.gear.range;
+    // The First fight: they come to you (on screen), whatever their gun.
+    const hold = bot.scene.mode?.firstFight ? FIRST_FIGHT.holdPx : null;
+    if (hold) {
+      max = Math.min(max, hold);
+      min = Math.min(min, hold * 0.5);
+    }
     const side = Math.sign(t.x - bot.x) || 1;
     const melee = bot.gear.current.category === 'melee';
 
@@ -211,6 +218,7 @@ export default class BotBrain {
   // Closest landed crate or drop it wants, within its search distance.
   findLoot(now) {
     const bot = this.bot;
+    if (bot.scene.mode?.firstFight) return null; // the First fight's crate and drops are yours
     const sources = bot.scene.airdrops?.pickupables ?? [];
     let best = null;
     let bestDist = BOT_AI.loot.searchPx;
@@ -372,6 +380,7 @@ export default class BotBrain {
 
     let dir = Math.abs(this.goalX - bot.x) > BOT_AI.arrivePx ? Math.sign(this.goalX - bot.x) : 0;
     let up = false;
+    let dive = false;
 
     // Chasing but getting no closer for a while (wedged under a ledge, at the
     // edge of a lake or a gap it can't cross): go the other way for a bit to
@@ -474,6 +483,12 @@ export default class BotBrain {
       if (bot.fuel < BOT_AI.reserveFuel) this.refueling = true;
       if (bot.fuel >= BOT_AI.refuelTo) this.refueling = false;
       if (this.refueling && !unsafeBelow) up = false;
+
+      // Gliding is slow: dive (Down) when the goal or a refuel stop is well
+      // below and there's ground under it, the way you would. Let go a little
+      // above the ground, so it lands standing (Down there would crouch).
+      const wantsDown = this.refueling || this.goalY > bot.y + BOT_AI.diveBelowPx;
+      dive = !up && !bot.onGround && !unsafeBelow && below > BOT_AI.diveStopPx && wantsDown;
     } else if (walks) {
       // Jump walls low enough to clear; stop at taller ones.
       if (wallAhead && bot.onGround) {
@@ -524,5 +539,6 @@ export default class BotBrain {
     c.left.isDown = dir < 0;
     c.right.isDown = dir > 0;
     c.up.isDown = up;
+    c.down.isDown = dive;
   }
 }

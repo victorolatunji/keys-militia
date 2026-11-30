@@ -27,6 +27,15 @@ export const PLAYER = {
   fuelDrain: 35,        // per second while thrusting (about 3s of flight)
   fuelRefill: 60,       // per second while standing on the ground
 
+  // Glide (anyone with a jetpack, fuel or not): let go of Up in the air and
+  // you hang for a moment at the top, then float down instead of dropping,
+  // so fights are about shooting, not falling. Down still dives at full speed.
+  // Not while shocked or frozen (the jetpack is dead), knocked back or pinned.
+  glideFallSpeed: 210,  // max fall speed while gliding (typing drifts slower)
+  glideHangSpeed: 110,  // near the top of a flight (rising or falling slower than this)...
+  glideHangLift: 0.5,   // ...gravity is this much weaker: a short hang in the air
+  glideEase: 0.15,      // per 60 fps frame: how fast a faster fall eases down to the glide
+
   // Typing state
   typingFallSpeed: 60,  // max fall speed while typing mid-air (slow drift)
   crouch: { height: 0.65, speed: 0.35 }, // Down on the ground: a smaller target (hitbox height share), shuffling slowly

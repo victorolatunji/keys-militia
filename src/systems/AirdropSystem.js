@@ -142,8 +142,8 @@ export default class AirdropSystem {
   }
 
   // A crate straight down at x (Training's airdrop lesson).
-  dropAt(x, item = this.crateItem()) {
-    const crate = new Crate(this.scene, x, AIRDROPS.spawnY, item, this.groundLayer, this.height);
+  dropAt(x, item = this.crateItem(), y = AIRDROPS.spawnY) {
+    const crate = new Crate(this.scene, x, y, item, this.groundLayer, this.height);
     this.collisions.addCrate(crate);
     this.crates.push(crate);
     return crate;
@@ -173,6 +173,21 @@ export default class AirdropSystem {
     supply.lane = lane.name;
     this.supplies.push(supply);
     this.supplied += 1;
+  }
+
+  // One supply item falling from (x, y) (the First fight drops them near you).
+  dropSupplyAt(x, y, item, laneName = 'items') {
+    const lane = this.lanes.find((l) => l.name === laneName) ?? this.lanes[0];
+    const supply = new Pickup(this.scene, x, y, item, this.groundLayer, this.height, {
+      lifetimeMs: lane.config.lifetimeMs,
+      velocity: { x: 0, y: 0 },
+      maxFallSpeed: SUPPLY_DROPS.fallSpeed,
+      spin: SUPPLY_DROPS.spin,
+    });
+    supply.lane = lane.name;
+    this.supplies.push(supply);
+    this.supplied += 1;
+    return supply;
   }
 
   // Spill items at a spot (a death). items: [{ type, key, count? }]

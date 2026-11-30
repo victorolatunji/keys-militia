@@ -57,6 +57,32 @@ const ENEMY_WAVES = [
   { count: 16, atOnce: 6, types: ['commando', 'armouredTrooper', 'infectedSoldier', 'android', 'robot', 'scrapBot', 'alien', 'cyborg', 'mutant', 'zombieK9'] },
 ];
 
+// The First fight: a brand-new player's first click lands here (no menu,
+// no lobby, no intro box). Victor and Kolawole ("Elite", the Soldier) on the
+// Forest against a few easy Black Static soldiers. First to 8 kills, or the
+// clock runs out; then the main menu (which offers Training next).
+const FIRST_RAMP = [
+  { atMs: 0, bots: 3, types: ['soldier'], hp: 0.6, damage: 0.35, reaction: 1.5, typing: 0.6, aim: 1.4, turns: 2, drops: 0.5 }, // 2 may attack at once, so they come to you
+];
+export const FIRST_FIGHT = {
+  storageKey: 'keys-militia.firstFight', // set once it starts: returning players go to the menu
+  map: 'forest',
+  character: 'player',  // Victor
+  partner: 'soldier',   // Kolawole "Elite"
+  hint: 'Type the word over an enemy to shoot  ·  ← → move  ·  ↑ fly',
+  hintMs: 20000,        // the hint stays this long, or until your second kill
+  holdPx: 380,          // enemies close in to this distance (on screen), whatever their gun; they don't go looting
+  spawnPx: [450, 850],  // enemies drop in this far to your left or right (not across the map)
+  // Shown near you during the fight (ms after it starts): a crate, then a
+  // Jet Boost (Enter), then frags (3). They drop from just above the screen
+  // onto ground at about your level.
+  drops: [
+    { atMs: 6000, crate: true },
+    { atMs: 18000, item: { type: 'boost', key: 'jetBoost' }, lane: 'items' },
+    { atMs: 30000, item: { type: 'throwable', key: 'grenade', count: 2 }, lane: 'throwables' },
+  ],
+};
+
 export const MODES = {
   free: {
     key: 'free',
@@ -78,6 +104,18 @@ export const MODES = {
     maps: null,              // all: Military fly with jetpacks
     ramp: MILITARY_RAMP,
     calmMs: 4000,            // new enemies of a stage arrive this long after it starts
+  },
+  first: {
+    key: 'first',
+    name: 'First fight',
+    killTarget: 8,
+    timeMs: 2 * 60 * 1000,
+    family: 'military',
+    maps: ['forest'],
+    ramp: FIRST_RAMP,
+    calmMs: 2500,
+    firstFight: true,        // not in the menus; ends on the main menu (MatchSystem.end)
+    bannerLine: 'Black Static are here. First to 8 kills.',
   },
   zombies: {
     key: 'zombies',
