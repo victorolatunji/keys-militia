@@ -133,7 +133,7 @@ export default class TrainingSystem {
   }
 
   // Enter: skip this lesson (the gate opens too). Not while Enter is picking
-  // something up (a loose gun, Jet Boost or Riot Shield in reach).
+  // something up (a loose gun or Riot Shield in reach).
   skip() {
     if (this.over || this.done) return;
     if (ENTER_PICKS.includes(this.scene.pickups?.target?.item?.type)) return;

@@ -8,22 +8,22 @@ import { iconKey } from '../ui/Icons.js';
 import { itemArtKey, dropKey } from '../ui/ItemArt.js';
 import { gunKey, throwKey } from '../entities/CharacterRig.js';
 
-const AUTO_PICKUP_PX = 44;        // walk this close: Health Pack (if hurt), Armor Vest, more of your throwable
-const GEAR_KEY = 'Enter';         // loose guns, Jet Boost, Riot Shield
+const AUTO_PICKUP_PX = 44;        // walk this close: Health Pack (if hurt), Armor Vest, Jet Boost, more of your throwable
+const GEAR_KEY = 'Enter';         // loose guns, Riot Shield
 const ITEM_KEY = '3';             // throwables
 // Items Enter takes (TrainingSystem: Enter skips a lesson only when none is in reach).
-export const ENTER_PICKS = ['gun', 'boost', 'shield'];
+export const ENTER_PICKS = ['gun', 'shield'];
 
 // Get near a landed crate or a loose item: it gets a yellow outline and a
 // panel at the bottom of the screen shows what's inside (icon and name).
 // Crates: a choice of guns, one per family. Keys 1-6 take that gun (into an
 // empty gun slot, else the gun in your hand; your old gun drops beside the
 // crate). 2 picks, then the crate is empty.
-// Loose guns, Jet Boost and Riot Shield: Enter. A loose gun goes into an
+// Loose guns and Riot Shield: Enter. A loose gun goes into an
 // empty gun slot, else replaces the gun in your hand (gun 1 if you hold your
 // melee weapon); your old gun is left in its place, with its ammo. Holding
 // the same gun: Enter refills your ammo.
-// Throwables: key 3. Health Pack (when hurt) and Armor Vest: walk over them.
+// Throwables: key 3. Health Pack (when hurt), Armor Vest and Jet Boost: walk over them.
 // The game never pauses, and Enter and digits never clash with typing (letters only).
 export default class PickupSystem {
   constructor(scene, player, weapons, airdrops) {
@@ -95,7 +95,7 @@ export default class PickupSystem {
 
   // Walk over these and they're yours, no key needed (AUTO_PICKUP_PX):
   //   Health Pack (only if you're hurt), Armor Vest (unless yours
-  //   is full), and more of a throwable
+  //   is full), Jet Boost, and more of a throwable
   //   you already carry (until that slot is full; the rest stays on the ground).
   autoPickup() {
     if (!this.player.alive) return;
@@ -112,6 +112,10 @@ export default class PickupSystem {
         this.player.equipArmor(ITEMS.armorVest);
         source.remove();
         this.picked(ITEMS.armorVest.name, 'armor');
+      } else if (item.type === 'boost') {
+        this.weapons.pickBoost();
+        source.remove();
+        this.picked(ITEMS.jetBoost.name);
       } else if (item.type === 'throwable') {
         const slot = this.weapons.throwSlots.find((t) => t.config?.key === item.key);
         if (slot && slot.count < slot.config.maxCarry) this.takeThrowable(source);
@@ -143,7 +147,7 @@ export default class PickupSystem {
     }
 
     if (item.type === 'boost') {
-      return { title: ITEMS.jetBoost.name.toUpperCase(), options: [{ key: GEAR_KEY, label: 'use (fuel stays full)', enabled: true }] };
+      return { title: ITEMS.jetBoost.name.toUpperCase(), options: [{ key: '', label: 'walk over it: fuel stays full', enabled: false }] };
     }
 
     if (item.type === 'health') {
@@ -227,10 +231,6 @@ export default class PickupSystem {
     if (item.type === 'crate') {
       const index = Number(event.key) - 1;
       if (index >= 0 && index < item.options.length) this.pickFromCrate(crate, index);
-    } else if (item.type === 'boost' && event.key === GEAR_KEY) {
-      this.weapons.pickBoost();
-      crate.remove();
-      this.picked(ITEMS.jetBoost.name);
     } else if (item.type === 'shield' && event.key === GEAR_KEY) {
       this.weapons.pickShield(crate.item.hp);
       crate.remove();

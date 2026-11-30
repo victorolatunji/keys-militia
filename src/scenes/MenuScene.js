@@ -28,8 +28,8 @@ const KEY_LINES = [
   ['Space / hold mouse', 'aim and throw'],
   ['Tab / mouse wheel', 'switch throwable'],
   ['1 - 6', 'take a gun from a crate'],
-  ['Enter', 'take a loose gun, Jet Boost or Riot Shield'],
-  ['3', 'take a throwable · walk over health and armor'],
+  ['Enter', 'take a loose gun or Riot Shield'],
+  ['3', 'take a throwable · walk over health, armor, Jet Boost'],
   ['Esc', 'pause (resume, settings, restart, lobby, quit)'],
 ];
 
