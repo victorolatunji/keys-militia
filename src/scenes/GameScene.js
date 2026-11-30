@@ -294,11 +294,16 @@ export default class GameScene extends Phaser.Scene {
       if (!this.scene.isActive() || this.matchOver || !this.started) return;
       this.openPause();
     };
+    // Only a drop FROM (nearly) the whole screen counts: a site moving its
+    // own layout around the game (panels, ads) is not leaving fullscreen,
+    // and used to pop the pause box up mid-word (B-031).
     const area = () => window.innerWidth * window.innerHeight;
+    const screenArea = () => (window.screen?.width || 0) * (window.screen?.height || 0);
     let lastArea = area();
     const onResize = () => {
       const now = area();
-      if (now < lastArea * 0.75) onLeaveFullscreen();
+      const wasFull = screenArea() > 0 && lastArea >= screenArea() * 0.85;
+      if (wasFull && now < lastArea * 0.75) onLeaveFullscreen();
       lastArea = now;
     };
     this.scale.on('leavefullscreen', onLeaveFullscreen);

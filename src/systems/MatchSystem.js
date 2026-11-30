@@ -102,6 +102,12 @@ export default class MatchSystem {
   update() {
     if (this.over) return;
     if (!this.scene.started) return this.drawHud(); // waiting for the countdown
+    if (!this.clockStarted) {
+      // The clock starts now, on the first frame you can play: building the
+      // map (slow on some machines and sites) doesn't eat into it.
+      this.clockStarted = true;
+      this.shiftTime(Math.max(0, this.scene.time.now - this.startAt));
+    }
     if (this.waves) this.updateWaves();
     else this.updateTimed();
     if (this.mode.firstFight) this.updateFirstDrops();

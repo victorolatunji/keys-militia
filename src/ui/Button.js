@@ -5,9 +5,13 @@
 //   label shows for the key), size, fixed (stays on screen while the camera
 //   moves), depth, color, width, sound ('ui-select' by default, 'ui-back'
 //   for Esc buttons, null for none).
+// A letter shortcut ([R], [M] ...) only works LETTER_ARM_MS after the button
+// appears: this is a typing game, so a word still being typed when a box
+// pops up (the pause box, the results) must not press its buttons (B-031).
 import { uiSound } from '../systems/AudioSettings.js';
 
 const GOLD = 0xd2a35f;
+const LETTER_ARM_MS = 800;
 const EDGE = 0x30353b;
 
 export function makeButton(scene, x, y, label, action, opts = {}) {
@@ -44,8 +48,14 @@ export function makeButton(scene, x, y, label, action, opts = {}) {
   });
   if (opts.key) {
     const ev = `keydown-${opts.key}`;
-    scene.input.keyboard.on(ev, run);
-    box.once('destroy', () => scene.input.keyboard?.off(ev, run));
+    const letter = /^[A-Z]$/.test(opts.key);
+    const armedAt = scene.time.now + (letter ? (opts.armMs ?? LETTER_ARM_MS) : 0);
+    const onKey = () => {
+      if (scene.time.now < armedAt) return; // (just appeared: a typed letter, not a choice)
+      run();
+    };
+    scene.input.keyboard.on(ev, onKey);
+    box.once('destroy', () => scene.input.keyboard?.off(ev, onKey));
   }
   box.run = run;
   return box;

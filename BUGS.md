@@ -18,6 +18,14 @@ Every bug found in playtests or testing, with what caused it and how it was fixe
 
 ## Log
 
+### B-031: First fight skipped itself to the menu on CrazyGames
+- **Found:** 2026-11-30 · 0.38.1 · Victor, in the CrazyGames preview (fine on localhost)
+- **Where:** First fight (any match), inside a site's frame
+- **What happened:** the fight hitched, then jumped to the main menu while Victor was typing.
+- **Cause:** the site resizes the game's frame while its page lays out. GameScene took any shrink over 25% for leaving fullscreen and opened the pause box. The pause box had letter shortcuts (S, R, L, M), so the next typed word with an M in it pressed QUIT TO MENU.
+- **Fix:** pause box shortcuts are digits ([1] Settings, [2] Restart, [3] Lobby, [4] Quit; Esc resumes) (IntroScene.js); letter shortcuts ignore keys for 0.8 s after their button appears (Button.js); a shrink only pauses when the window was nearly the whole screen before (GameScene.js); the match clock starts on the first playable frame (MatchSystem.js).
+- **Status:** fixed in 0.38.2
+
 ### B-030: You grunted on every hit, even at full health
 - **Found:** 2026-11-17 · 0.34.5 · playtest
 - **Where:** sound / your character

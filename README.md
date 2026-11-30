@@ -1,7 +1,7 @@
 # Keys Militia
 *A VAO game. Living plan book: update it whenever the plan changes.*
 
-**Version:** 0.38.1
+**Version:** 0.38.2
 **Owner:** Victor Olatunji / VAO
 **Budget:** $0, free tools and free assets only
 **Status:** Phase 9 (Menus) done: settings, pause box, sound pass with voices, about and credits pages. Music in (title, menu, lobby, comic, settings); a battle track still to add.
@@ -37,7 +37,7 @@ A 2D arena shooter **influenced by Mini Militia**, but its own game: **typing is
 | Pick a loose item | Walk over Health Packs (when hurt), Armor Vests (unless yours is full), Jet Boosts and more of a throwable you carry: picked up automatically. Others: **Enter** for a loose gun or Riot Shield (a gun goes into an empty slot, else replaces the gun in your hand; a gun you hold refills), **3** for a throwable |
 | Gore level | F2 (Off / Cartoon / Full, remembered in your browser) |
 | Sound on/off | F4, the SOUND switch on the main menu, or Settings (remembered in your browser) |
-| Pause | Esc or the II button by your HP bar: Resume, Settings, Restart, Lobby, Quit to menu (switching browser tabs pauses too, and so does leaving fullscreen: in fullscreen the browser takes Esc, so one press leaves fullscreen and pauses) |
+| Pause | Esc or the II button by your HP bar: Resume (Esc), [1] Settings, [2] Restart, [3] Lobby, [4] Quit to menu: digits, so a word you are typing can never press them (switching browser tabs pauses too, and so does leaving fullscreen: in fullscreen the browser takes Esc, so one press leaves fullscreen and pauses) |
 | Next map (testing only, `?dev=1`) | F6 (Forest → Hell → Glacier → Desert → Catacombs → Graveyard → Monastery → Wastelands → Sky Islands → Space → Test, remembered in your browser), or open the game with `?map=` and the map's name |
 | Partner (testing, until the menus) | `` ` `` (the key left of 1): Solo → each character as your AI partner → Solo (remembered), or `?partner=commando` / `?partner=none` |
 | Next mode (testing only, `?dev=1`) | F8 (Free play → Training → You vs Military → Zombies → You vs Enemies, remembered), or `?mode=enemies`; at the end of a match, R plays again. Each mode only plays on the maps that fit it (F6 cycles those). Players pick modes from the menu (0.29) |
@@ -449,7 +449,7 @@ Names (0.33.1): a mix from around the world that fits each character's style; Vi
 
 **Settings** (0.34, `src/scenes/SettingsScene.js`): from the main menu or the pause box. Master, Music, Effects and Voices volumes, sound on/off, gore level, enemy markers on/off, mode intros on/off, fullscreen, and reset progress (press twice; keeps your settings). Remembered in this browser.
 
-**Pause box** (0.34): Esc, the II button next to your bars, or leaving the browser tab: RESUME (Esc), SETTINGS (S), RESTART (R: the same match from its countdown), LOBBY (L) and QUIT TO MENU (M). In Training Esc still leaves; the II button pauses.
+**Pause box** (0.34): Esc, the II button next to your bars, or leaving the browser tab: RESUME (Esc), SETTINGS (1), RESTART (2: the same match from its countdown), LOBBY (3) and QUIT TO MENU (4). Digits since 0.38.2 (letters clashed with typing, B-031). Letter shortcuts elsewhere (results R/L/M, Training complete) only work 0.8 s after their screen appears. In Training Esc still leaves; the II button pauses.
 
 **Main menu extras** (0.34): SETTINGS on the list; SOUND, MUSIC and FULLSCREEN switches top right; ABOUT VAO (a short blurb; website, contact and support come later) and CREDITS (`src/data/credits.js`, the full list in CREDITS.md) bottom left.
 
@@ -688,7 +688,7 @@ keys-militia/
 | 9 | Menus and guest | Menu, settings, name and character select, local saves | ✅ (your tag is ROOKIE: no name entry) |
 | 9.5 | Art pass | Replace placeholders with final sprites, tiles, backgrounds and effects; mode intro pop-ups with real gameplay screenshots and a Skip button | |
 | 10 | Launch | Published on itch.io, linked from the VAO site | ✅ itch.io (0.34.5); the VAO Labs site comes later |
-| 10.5 | Quality pass | CrazyGames (Basic Launch) rejected 0.34.7 on overall quality. Fix and resubmit: 1. controls (Enter / 3 pickups, glide, one Esc to pause from fullscreen), 2. quick start into gameplay (First fight), 3. readability at 800×450 (camera, words, HUD), 4. one visual style in play and menus, 5. polish and a friend's full playtest, 6. new covers and videos; then update itch.io and resubmit | 🔄 steps 1-5 done (0.38.1) |
+| 10.5 | Quality pass | CrazyGames (Basic Launch) rejected 0.34.7 on overall quality. Fix and resubmit: 1. controls (Enter / 3 pickups, glide, one Esc to pause from fullscreen), 2. quick start into gameplay (First fight), 3. readability at 800×450 (camera, words, HUD), 4. one visual style in play and menus, 5. polish and a friend's full playtest, 6. new covers and videos; then update itch.io and resubmit | 🔄 steps 1-5 done (0.38.2) |
 | 11 | Online | Sign-in, lobby, online modes (section 10) | |
 | 12+ | Upgrades | Coins, more weapons, characters and maps | |
 
@@ -721,6 +721,7 @@ keys-militia/
 
 Bugs found and how they were fixed are logged in [BUGS.md](BUGS.md) (newest first). Every new bug gets an entry there.
 
+- **0.38.2:** B-031, found in the CrazyGames preview: the First fight "skipped itself to the menu". The site resizes the game's frame as its page lays out; the game took a big shrink for leaving fullscreen and paused; the pause box had letter shortcuts, so the next word with an M in it pressed QUIT TO MENU. Fixes: the pause box uses digits ([1] Settings, [2] Restart, [3] Lobby, [4] Quit, Esc resumes); every letter shortcut ignores keys for 0.8 s after its button appears (results, Training complete); a window shrink only pauses when the game was filling the screen before (a real fullscreen exit); the match clock starts on the first playable frame (building the map no longer eats the First fight's 2 minutes). Tested in a resizing portal frame while typing (12/12), pause 7/7, pickups 22/22, First fight 21/21.
 - **0.38.1:** Jet Boost is a walk-over pickup again (Victor's call after playing: no Enter); its panel says "walk over it"; Controls page and Training's Enter rule updated. Enter is now loose guns and the Riot Shield only.
 - **0.38.0:** Enemy markers (section 4): edge arrows for enemies off screen, red when one is coming at you, amber after 4 s with nobody in sight; at most 3, one per direction with a count; thin hollow triangles (Victor's call: no dark outline, see-through inside); Settings ENEMY MARKERS on/off. Tab icon: the K sits whole inside the frame. Tested: quiet and approaching arrows, fading when the enemy appears, above/below, max 3 with ×2, clear of the HUD, the setting, while dead, every mode (none in Training), 800×450 / 1280×720 / 1920×1080 identical; First fight 21/21, pickups 23/23.
 - **0.37.1:** Phase 10.5 step 5, polish (Victor's playtest passed). Lobby map pictures retaken from the current game: the whole map, sky and hills filling the frame, no war smoke (`public/assets/menu/maps/`). Results screen: a dark screen behind the panel so the HUD's corners no longer show at its edges; "accuracy -- (no words typed)" instead of "0% (0 of 0 words)". Lobby: the YOU/PARTNER tag sits over the character's hair, not under it. A tab icon (`public/favicon.png`, the logo's K), which also ends the missing-file error in the console. The cave mask canvas reads back fast (`willReadFrequently`), so the console is clean. Tested: every screen at 800×450, First fight 21/21, pickups 23/23.

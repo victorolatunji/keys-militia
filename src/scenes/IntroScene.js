@@ -54,12 +54,12 @@ export default class IntroScene extends Phaser.Scene {
       this.parts.push(this.add.text(W / 2, H / 2 - 74, `${this.mode.name}${game?.map ? `  ·  ${game.map.name}` : ''}`, { fontFamily: FONT, fontSize: '17px', color: '#a49d95' }).setOrigin(0.5));
       this.parts.push(makeButton(this, W / 2, H / 2 - 22, 'RESUME', () => this.resume(), { key: 'ESC', keyLabel: 'Esc', size: 20, color: GOLD, width: 300, sound: 'ui-pause' }));
       this.parts.push(...buttonRow(this, W / 2, H / 2 + 38, [
-        ['SETTINGS', () => this.openSettings(), 'S'],
-        ['RESTART', () => this.restart(), 'R'],
+        ['SETTINGS', () => this.openSettings(), 'ONE', '1'],
+        ['RESTART', () => this.restart(), 'TWO', '2'],
       ], { size: 16 }));
       this.parts.push(...buttonRow(this, W / 2, H / 2 + 92, [
-        ...(training || game?.mode?.firstFight ? [] : [['LOBBY', () => this.toLobby(), 'L']]), // (Training and the First fight have no lobby)
-        ['QUIT TO MENU', () => this.toMenu(), 'M'],
+        ...(training || game?.mode?.firstFight ? [] : [['LOBBY', () => this.toLobby(), 'THREE', '3']]), // (Training and the First fight have no lobby)
+        ['QUIT TO MENU', () => this.toMenu(), 'FOUR', '4'],
       ], { size: 16 }));
       return;
     }
